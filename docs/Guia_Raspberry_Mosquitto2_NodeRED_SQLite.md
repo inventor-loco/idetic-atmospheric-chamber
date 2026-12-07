@@ -45,7 +45,7 @@ Al terminar, la Pi debe:
 - guardar cada lectura en SQLite, en `/home/iotlab/chamber_samples.db`;
 - mostrar las 25 filas más recientes en el panel de consulta.
 
-**Material.** Raspberry Pi 5 (alternativa reconocida en el Bloque II) con Raspberry Pi OS Bookworm de 64 bits, fuente y refrigeración adecuadas al modelo, red e Internet (NTP y script de Node-RED). Router dedicado de la cámara, con reserva DHCP (o IP estática) y sin aislamiento de clientes. Cinco ESP32, o un portable, para un mensaje de prueba. Este repositorio (`idetic-atmospheric-chamber`), clonado en la Pi. En adelante, `$REPO` es la raíz del clon, por ejemplo `/home/iot/idetic-atmospheric-chamber`. El equipo Windows se mantiene para programar los ESP32 y para el túnel SSH, como en el Bloque II.
+**Material.** Raspberry Pi 5 (alternativa reconocida en el Bloque II) con Raspberry Pi OS Bookworm de 64 bits, fuente y refrigeración adecuadas al modelo, red e Internet (NTP y script de Node-RED). Router dedicado de la cámara, con reserva DHCP (o IP estática) y sin aislamiento de clientes. Cinco ESP32, o un portable, para un mensaje de prueba. Este repositorio (`idetic-atmospheric-chamber`) se clona en la cuenta `iot` antes de instalar Mosquitto (paso 6 de la sección 3). El equipo Windows se mantiene para programar los ESP32 y para el túnel SSH, como en el Bloque II.
 
 **Puertos y accesos**
 
@@ -77,6 +77,18 @@ sudo usermod -aG iotlab iot
 
 Fije contraseñas o claves en la propia Pi. Las claves privadas no se añaden a este repositorio ni al ZIP, igual que en el Bloque II.
 5. Anote la dirección IP de la Pi (`ip -4 addr` o la reserva DHCP). El ejemplo del Bloque II es `192.168.1.60`; use la de su red. Esa dirección será `MQTT_HOST` en el firmware de los ESP32.
+6. En una sesión de la cuenta `iot`, clone este repositorio y defina `$REPO`. Hágalo antes de la sección 4.
+
+```bash
+sudo apt install -y git
+cd /home/iot
+git clone https://github.com/inventor-loco/idetic-atmospheric-chamber.git
+export REPO=/home/iot/idetic-atmospheric-chamber
+```
+
+La orden `export` solo dura la sesión de terminal en curso; para dejarla fijada, ejecute `echo 'export REPO=/home/iot/idetic-atmospheric-chamber' >> ~/.bashrc`.
+
+La cuenta de servicio `iotlab` debe poder leer los ficheros que importa. El clon está en `/home/iot`: los comandos que usan `$REPO` se ejecutan como `iot`, con `sudo` cuando el destino no pertenece a esa cuenta. El JSON del flujo de Node-RED puede importarse desde el PC Windows en el editor del navegador, o copiarse a una ruta que `iotlab` pueda leer.
 
 ## 4. Mosquitto 2
 
@@ -252,7 +264,7 @@ Cree el esquema **antes** de activar las escrituras (P6): en el flujo, pulse **C
 ## 7. Importar el flujo y desplegar
 
 1. Con el túnel abierto, entre en `http://127.0.0.1:1880/editor`.
-2. Menú, Import, seleccione `$REPO/deploy/raspberry-pi/nodered/flows/chamber-temps-sqlite-dashboard.json`.
+2. Menú, Import. Desde el PC Windows, seleccione en el editor del navegador `deploy/raspberry-pi/nodered/flows/chamber-temps-sqlite-dashboard.json` si el repositorio está en ese equipo. Si lo toma de la Pi, copie `$REPO/deploy/raspberry-pi/nodered/flows/chamber-temps-sqlite-dashboard.json` a una ruta que `iotlab` pueda leer.
 3. El nodo `sqlitedb` apunta a `/home/iotlab/chamber_samples.db`. Mode: `RWC`. Si usa otra ruta, cámbiela y conserve el mismo valor en el logger Python (`--db`).
 4. En el nodo broker (127.0.0.1:1883), deje vacías las credenciales solo mientras el banco sea anónimo. Cuando active `password_file`, indique el usuario `nodered_lectura` y su contraseña (sección 6 del Bloque II: Node-RED solo lee telemetría).
 5. Pulse **Deploy** completo. Como en el Bloque II, un despliegue completo reinicia la vista en memoria y no borra SQLite. No active a la vez un flujo P4 a P7 del máster y este flujo.
