@@ -110,6 +110,29 @@ mosquitto -h | head -1
 
 Debe aparecer una línea del tipo `mosquitto version 2.x.x`.
 
+#### Arranque en cada inicio
+
+`sudo systemctl enable --now mosquitto` deja el servicio preparado para arrancar en cada inicio (`enable`) y lo pone en marcha ahora (`--now`).
+
+Compruebe el alta:
+
+```bash
+systemctl is-enabled mosquitto
+```
+
+Debe imprimir `enabled`.
+
+La comprobación real es un reinicio, sin volver a arrancar el servicio a mano. Ejecute `sudo reboot`. Cuando vuelva a entrar en la Pi:
+
+```bash
+systemctl status mosquitto
+sudo ss -tlnp | grep 1883
+```
+
+`systemctl status` debe mostrar `active (running)`, y `ss` el puerto 1883.
+
+Para dejar de arrancarlo en cada inicio, ejecute `sudo systemctl disable mosquitto`.
+
 ### 4.2 Configuración: listener 1883
 
 Mosquitto 2, a diferencia de la serie 1.x, **no abre el puerto a la LAN si no hay un `listener`**. Sin esa línea, el broker solo acepta clientes en `localhost`. Los ESP32 de la red no podrán conectar. La «Guía del laboratorio, Bloque II» no incluye un `mosquitto.conf`: esa parte vive en la guía de preparación del paquete. Si esa preparación aún supone los valores por defecto de Mosquitto 1.x, en Bookworm hay que añadir de todos modos el `listener`.
@@ -159,8 +182,7 @@ sudo mosquitto_passwd -c /etc/mosquitto/passwd nodered_lectura
 sudo mosquitto_passwd /etc/mosquitto/passwd docente
 sudo mosquitto_passwd /etc/mosquitto/passwd m1
 # repita para m2, m3, m4 y m5
-sudo chown mosquitto:mosquitto /etc/mosquitto/passwd
-sudo chmod 640 /etc/mosquitto/passwd
+sudo chown root:mosquitto /etc/mosquitto/passwd && sudo chmod 640 /etc/mosquitto/passwd
 ```
 
 En `/etc/mosquitto/conf.d/chamber.conf` sustituya `allow_anonymous true` por:
@@ -171,6 +193,16 @@ password_file /etc/mosquitto/passwd
 ```
 
 Reinicie Mosquitto. Configure el usuario `nodered_lectura` en el nodo broker del flujo, y `m1` a `m5` en el `secrets.ini` de cada ESP32. En una fase siguiente puede añadir un `acl_file` que limite cada módulo a su subárbol.
+
+Con `allow_anonymous false`, `mosquitto_sub` y `mosquitto_pub` sin credenciales fallan con `Connection Refused: not authorised`. Indique el usuario y la contraseña: `-u <usuario> -P '<contraseña>'`.
+
+Si la conexión autenticada también falla, recorra esta lista:
+
+- El usuario figura en `/etc/mosquitto/passwd`. Use `mosquitto_passwd -c` solo al crear el primer usuario: `-c` borra el fichero y deja únicamente esa cuenta.
+- Permisos del fichero: `sudo chown root:mosquitto /etc/mosquitto/passwd && sudo chmod 640 /etc/mosquitto/passwd`.
+- `chamber.conf` contiene la línea `password_file /etc/mosquitto/passwd`, y Mosquitto se ha reiniciado después de guardarla.
+- Si añade un `acl_file`, aplique el mismo dueño y el mismo modo (`root:mosquitto`, `640`) para que el broker pueda leerlo.
+- Consulte `/var/log/mosquitto/mosquitto.log`.
 
 ### 4.4 Comprobaciones
 
