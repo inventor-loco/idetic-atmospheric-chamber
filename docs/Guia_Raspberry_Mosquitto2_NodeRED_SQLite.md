@@ -45,7 +45,7 @@ Al terminar, la Pi debe:
 - guardar cada lectura en SQLite, en `/home/iotlab/chamber_samples.db`;
 - mostrar las 25 filas más recientes en el panel de consulta.
 
-**Material.** Raspberry Pi 5 (alternativa reconocida en el Bloque II) con Raspberry Pi OS Bookworm de 64 bits, fuente y refrigeración adecuadas al modelo, red e Internet (NTP y script de Node-RED). Router dedicado de la cámara, con reserva DHCP (o IP estática) y sin aislamiento de clientes. Cinco ESP32, o un portable, para un mensaje de prueba. Este repositorio (`idetic-atmospheric-chamber`) se clona en la cuenta `iot` antes de instalar Mosquitto (paso 6 de la sección 3). El equipo Windows se mantiene para programar los ESP32 y para el túnel SSH, como en el Bloque II.
+**Material.** Raspberry Pi 5 (alternativa reconocida en el Bloque II) con Raspberry Pi OS Bookworm de 64 bits, fuente y refrigeración adecuadas al modelo, red e Internet (NTP y script de Node-RED). Router dedicado de la cámara, con reserva DHCP (o IP estática) y sin aislamiento de clientes. Cinco ESP32, o un portable, para un mensaje de prueba. Este repositorio (`idetic-atmospheric-chamber`) se clona en el directorio personal de la cuenta que administra la Pi, antes de instalar Mosquitto (paso 6 de la sección 3). El equipo Windows se mantiene para programar los ESP32 y para el túnel SSH, como en el Bloque II.
 
 **Puertos y accesos**
 
@@ -77,18 +77,18 @@ sudo usermod -aG iotlab iot
 
 Fije contraseñas o claves en la propia Pi. Las claves privadas no se añaden a este repositorio ni al ZIP, igual que en el Bloque II.
 5. Anote la dirección IP de la Pi (`ip -4 addr` o la reserva DHCP). El ejemplo del Bloque II es `192.168.1.60`; use la de su red. Esa dirección será `MQTT_HOST` en el firmware de los ESP32.
-6. En una sesión de la cuenta `iot`, clone este repositorio y defina `$REPO`. Hágalo antes de la sección 4.
+6. En la cuenta con la que administra la Pi, clone este repositorio y defina `$REPO`. Hágalo antes de la sección 4. En el aula esa cuenta suele ser `iot`; en la cámara puede ser otra, por ejemplo `chamber`. Los comandos usan `$HOME`, así que la ruta sigue el directorio personal de quien está conectado. Si clona en otro sitio, adapte `REPO` a esa ruta.
 
 ```bash
 sudo apt install -y git
-cd /home/iot
+cd "$HOME"
 git clone https://github.com/inventor-loco/idetic-atmospheric-chamber.git
-export REPO=/home/iot/idetic-atmospheric-chamber
+export REPO="$HOME/idetic-atmospheric-chamber"
 ```
 
-La orden `export` solo dura la sesión de terminal en curso; para dejarla fijada, ejecute `echo 'export REPO=/home/iot/idetic-atmospheric-chamber' >> ~/.bashrc`.
+La orden `export` solo dura la sesión de terminal en curso; para dejarla fijada, ejecute `echo 'export REPO="$HOME/idetic-atmospheric-chamber"' >> ~/.bashrc`.
 
-La cuenta de servicio `iotlab` debe poder leer los ficheros que importa. El clon está en `/home/iot`: los comandos que usan `$REPO` se ejecutan como `iot`, con `sudo` cuando el destino no pertenece a esa cuenta. El JSON del flujo de Node-RED puede importarse desde el PC Windows en el editor del navegador, o copiarse a una ruta que `iotlab` pueda leer.
+La cuenta de servicio `iotlab` debe poder leer los ficheros que importa. El clon queda en `$HOME/idetic-atmospheric-chamber`: los comandos que usan `$REPO` se ejecutan como la cuenta que clonó, con `sudo` cuando el destino no pertenece a esa cuenta. El JSON del flujo de Node-RED puede importarse desde el PC Windows en el editor del navegador, o copiarse a una ruta que `iotlab` pueda leer.
 
 ## 4. Mosquitto 2
 
@@ -120,16 +120,27 @@ sudo cp "$REPO/orchestrator/src/orchestrator/broker_config/mosquitto.conf" \
 sudo systemctl restart mosquitto
 ```
 
-El fichero del repositorio declara, entre otras cosas:
+El fichero del repositorio es un fragmento de `conf.d`. Solo añade lo que el `/etc/mosquitto/mosquitto.conf` de Bookworm no trae:
 
 ```
 listener 1883
 allow_anonymous true
+log_type warning
+log_type error
+log_type notice
 ```
 
 `listener 1883` sin dirección de enlace escucha en todas las interfaces (IPv4 y IPv6). Eso cubre el puerto 1883 en la LAN y en local que pide la Figura 1. `listener 1883 0.0.0.0` fija el mismo puerto solo en IPv4. En esta red el efecto para los ESP32 es el mismo, así que la guía instala el fichero del orquestador y no una segunda copia. En la Pi de la cámara use solo ese fichero: `teaching/51535-iot/broker/mosquitto.conf` es el broker de las prácticas de 51535, y un segundo `listener 1883` chocaría con este.
 
-El fichero principal `/etc/mosquitto/mosquitto.conf` de Bookworm ya incluye `include_dir /etc/mosquitto/conf.d`. No añada un segundo `listener` en el fichero principal.
+El fichero principal ya incluye `include_dir /etc/mosquitto/conf.d`, y también `persistence true`, `persistence_location /var/lib/mosquitto/` y `log_dest file /var/log/mosquitto/mosquitto.log`. La persistencia y ese destino de registro vienen de ahí y no deben repetirse en `chamber.conf`. Mosquitto 2 no arranca si `persistence_location` o el mismo `log_dest file` aparecen dos veces. No añada un segundo `listener` en el fichero principal.
+
+Si `sudo systemctl restart mosquitto` falla, el servicio no muestra la línea que sobra. Ejecute el broker en primer plano para verla:
+
+```bash
+sudo mosquitto -c /etc/mosquitto/mosquitto.conf -v
+```
+
+El mensaje indica el fichero y la línea que hay que quitar (por ejemplo `Duplicate persistence_location`).
 
 `allow_anonymous true` sirve solo para una **primera prueba de banco** en el router aislado de la cámara. El Bloque II, en su sección 6, trabaja con cuentas MQTT de privilegio mínimo, no con acceso anónimo. En cuanto cierre esa prueba, pase a la sección 4.3.
 
