@@ -1,5 +1,12 @@
 -- Esquema compartido con deploy/raspberry-pi/logger/mqtt_sqlite_logger.py
 -- Una fila por lectura: ctrl (sample_index = -1) o elemento del array (0..4).
+-- Las columnas no se han cambiado, para que el logger Python y Node-RED
+-- sean intercambiables. WAL, como en el logger y en el criterio P6 del Bloque II.
+-- Atención: recv_ts_unix está en segundos UTC (tiempo Unix). En la guía del
+-- Bloque II la recepción se expresa en milisegundos; multiplique por 1000
+-- si necesita esa unidad (recv_ts_unix * 1000).
+
+PRAGMA journal_mode=WAL;
 
 CREATE TABLE IF NOT EXISTS samples (
     id            INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -70,7 +70,7 @@ atmospheric-chamber/
 │   └── esp32-module/        ← PlatformIO project (the MCU firmware)
 ├── orchestrator/            ← Raspberry Pi 5 Python package
 ├── deploy/
-│   └── raspberry-pi/        ← Node-RED flow, SQLite schema, Pi MQTT logger
+│   └── raspberry-pi/        ← Node-RED flow, SQLite schema, settings, Pi MQTT logger
 ├── analysis/                ← Cn² / Rytov / calibration notebooks
 ├── hardware/                ← KiCad, CAD, exported BOM
 └── tools/                   ← flashing, log replay, sensor calibration

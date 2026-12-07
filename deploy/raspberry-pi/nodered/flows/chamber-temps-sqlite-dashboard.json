@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Camara IDeTIC SQLite",
     "disabled": false,
-    "info": "Suscribe chamber/+/temps y chamber/+/status, guarda cada lectura en SQLite (mismo esquema que deploy/raspberry-pi/logger/mqtt_sqlite_logger.py) y muestra las 25 filas mas recientes en el dashboard."
+    "info": "Complemento al Bloque II (CURSO-IOT): suscribe chamber/+/temps y chamber/+/status, guarda cada lectura en SQLite (mismo esquema que deploy/raspberry-pi/logger/mqtt_sqlite_logger.py, WAL) y muestra las 25 filas mas recientes en FlowFuse Dashboard (/dashboard/laboratorio). Panel de consulta, sin autoridad de mando."
   },
   {
     "id": "broker_local",
@@ -22,32 +22,75 @@
     "autoUnsubscribe": true,
     "birthTopic": "",
     "closeTopic": "",
-    "willTopic": ""
+    "willTopic": "",
+    "credentials": {}
   },
   {
     "id": "db_chamber",
     "type": "sqlitedb",
-    "db": "/home/CHANGE_ME/chamber_samples.db",
+    "db": "/home/iotlab/chamber_samples.db",
     "mode": "RWC"
   },
   {
-    "id": "ui_tab_chamber",
-    "type": "ui_tab",
-    "name": "Camara IDeTIC",
-    "icon": "dashboard",
-    "disabled": false,
-    "info": "",
-    "order": 1
+    "id": "ui_base_ff",
+    "type": "ui-base",
+    "name": "FlowFuse Dashboard",
+    "path": "/dashboard",
+    "includeClientData": true,
+    "acceptsClientConfig": [
+      "ui-notification",
+      "ui-control",
+      "ui-chart"
+    ],
+    "showPathInSidebar": false,
+    "showPageTitle": true,
+    "navigationStyle": "default",
+    "titleBarStyle": "default"
+  },
+  {
+    "id": "ui_theme_ff",
+    "type": "ui-theme",
+    "name": "Default Theme",
+    "colors": {
+      "surface": "#ffffff",
+      "primary": "#2f5d46",
+      "bgPage": "#eeeeee",
+      "groupBg": "#ffffff",
+      "groupOutline": "#cccccc"
+    },
+    "sizes": {
+      "pagePadding": "12px",
+      "groupGap": "12px",
+      "groupBorderRadius": "4px",
+      "widgetGap": "12px"
+    }
+  },
+  {
+    "id": "ui_page_lab",
+    "type": "ui-page",
+    "name": "Laboratorio",
+    "ui": "ui_base_ff",
+    "path": "/laboratorio",
+    "icon": "table",
+    "layout": "notebook",
+    "theme": "ui_theme_ff",
+    "order": 1,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
   },
   {
     "id": "ui_group_latest",
-    "type": "ui_group",
+    "type": "ui-group",
     "name": "Ultimas 25 muestras",
-    "tab": "ui_tab_chamber",
+    "page": "ui_page_lab",
+    "width": "12",
+    "height": "1",
     "order": 1,
-    "disp": true,
-    "width": "18",
-    "collapse": false
+    "showTitle": true,
+    "className": "",
+    "visible": "true",
+    "disabled": "false"
   },
   {
     "id": "inj_create",
@@ -83,7 +126,7 @@
     "type": "function",
     "z": "tab_chamber",
     "name": "SQL CREATE TABLE",
-    "func": "const stmts = [\"CREATE TABLE IF NOT EXISTS samples (\\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc   TEXT    NOT NULL,\\n    recv_ts_unix  REAL    NOT NULL,\\n    module_id     TEXT    NOT NULL,\\n    topic         TEXT    NOT NULL,\\n    sample_index  INTEGER NOT NULL,\\n    role          TEXT    NOT NULL,\\n    value         REAL,\\n    adc           INTEGER,\\n    volt          REAL,\\n    device_ts     INTEGER,\\n    unix_ts       INTEGER,\\n    unix_ts_ms    INTEGER,\\n    ntp_ok        INTEGER,\\n    unit          TEXT,\\n    raw_payload   TEXT    NOT NULL\\n)\", \"CREATE INDEX IF NOT EXISTS idx_samples_module_recv ON samples (module_id, recv_ts_unix)\", \"CREATE TABLE IF NOT EXISTS status (\\n    id           INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc  TEXT    NOT NULL,\\n    recv_ts_unix REAL    NOT NULL,\\n    module_id    TEXT    NOT NULL,\\n    state        TEXT,\\n    pwm          REAL,\\n    fan          INTEGER,\\n    uptime_s     INTEGER,\\n    rssi         INTEGER,\\n    fw           TEXT,\\n    raw_payload  TEXT    NOT NULL\\n)\"];\nconst msgs = stmts.map((sql) => ({ topic: sql, payload: null }));\nreturn [msgs];\n",
+    "func": "const stmts = [\"PRAGMA journal_mode=WAL\", \"CREATE TABLE IF NOT EXISTS samples (\\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc   TEXT    NOT NULL,\\n    recv_ts_unix  REAL    NOT NULL,\\n    module_id     TEXT    NOT NULL,\\n    topic         TEXT    NOT NULL,\\n    sample_index  INTEGER NOT NULL,\\n    role          TEXT    NOT NULL,\\n    value         REAL,\\n    adc           INTEGER,\\n    volt          REAL,\\n    device_ts     INTEGER,\\n    unix_ts       INTEGER,\\n    unix_ts_ms    INTEGER,\\n    ntp_ok        INTEGER,\\n    unit          TEXT,\\n    raw_payload   TEXT    NOT NULL\\n)\", \"CREATE INDEX IF NOT EXISTS idx_samples_module_recv ON samples (module_id, recv_ts_unix)\", \"CREATE TABLE IF NOT EXISTS status (\\n    id           INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc  TEXT    NOT NULL,\\n    recv_ts_unix REAL    NOT NULL,\\n    module_id    TEXT    NOT NULL,\\n    state        TEXT,\\n    pwm          REAL,\\n    fan          INTEGER,\\n    uptime_s     INTEGER,\\n    rssi         INTEGER,\\n    fw           TEXT,\\n    raw_payload  TEXT    NOT NULL\\n)\"];\nconst msgs = stmts.map((sql) => ({ topic: sql, payload: null }));\nreturn [msgs];\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -304,7 +347,7 @@
     "type": "function",
     "z": "tab_chamber",
     "name": "SQL ultimas 25",
-    "func": "msg.topic = \"SELECT id, recv_ts_utc, module_id, role, sample_index, value, adc, volt, unit, device_ts, unix_ts FROM samples ORDER BY id DESC LIMIT 25\";\nmsg.payload = [];\nreturn msg;\n",
+    "func": "msg.topic = \"SELECT id, recv_ts_utc, module_id, role, sample_index, value, adc, volt, unit, device_ts, unix_ts, (recv_ts_unix * 1000) AS recv_ts_unix_ms FROM samples ORDER BY id DESC LIMIT 25\";\nmsg.payload = [];\nreturn msg;\n",
     "outputs": 1,
     "timeout": 0,
     "noerr": 0,
@@ -338,19 +381,25 @@
   },
   {
     "id": "ui_table_25",
-    "type": "ui_table",
+    "type": "ui-table",
     "z": "tab_chamber",
     "group": "ui_group_latest",
     "name": "ultimas 25",
+    "label": "Ultimas 25 muestras",
     "order": 1,
-    "width": 18,
-    "height": 8,
+    "width": 0,
+    "height": 0,
+    "maxrows": 25,
+    "passthru": false,
+    "autocols": true,
+    "showSearch": true,
+    "selectionType": "none",
     "columns": [],
-    "outputs": 0,
-    "cts": false,
-    "x": 770,
+    "x": 790,
     "y": 400,
-    "wires": []
+    "wires": [
+      []
+    ]
   },
   {
     "id": "dbg_read",
@@ -369,9 +418,9 @@
     "id": "comment_path",
     "type": "comment",
     "z": "tab_chamber",
-    "name": "Edite la ruta del nodo sqlitedb (CHANGE_ME) para que coincida con el logger Python.",
-    "info": "Ruta por defecto: /home/CHANGE_ME/chamber_samples.db\nUse la misma ruta en deploy/raspberry-pi/logger/mqtt_sqlite_logger.py --db para que ambos procesos compartan el fichero.\nPulse Crear tablas una vez tras el Deploy.\nEl dashboard clasico queda en http://<IP-de-la-Pi>:1880/ui",
-    "x": 330,
+    "name": "Ruta SQLite: /home/iotlab/chamber_samples.db. MQTT: rellene nodered_lectura si ya no hay acceso anonimo. Panel: /dashboard/laboratorio (consulta, sin mando).",
+    "info": "Alineado con Guia_Bloque_II.pdf (Figura 1 y secciones 4 a 6).\nBase: /home/iotlab/chamber_samples.db (cuenta de servicio iotlab).\nPulse Crear tablas una vez tras el Deploy, antes de las escrituras (criterio P6).\nEn el broker, deje vacias las credenciales solo en la prueba anonima de banco aislado. En el aula o al endurecer Mosquitto 2, use el usuario nodered_lectura.\nEl panel es de consulta (P7): este flujo no publica en chamber/+/cmd ni en chamber/all/cmd.",
+    "x": 430,
     "y": 40,
     "wires": []
   }
