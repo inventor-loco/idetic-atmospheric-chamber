@@ -69,6 +69,8 @@ atmospheric-chamber/
 ├── firmware/
 │   └── esp32-module/        ← PlatformIO project (the MCU firmware)
 ├── orchestrator/            ← Raspberry Pi 5 Python package
+├── deploy/
+│   └── raspberry-pi/        ← Node-RED flow, SQLite schema, Pi MQTT logger
 ├── analysis/                ← Cn² / Rytov / calibration notebooks
 ├── hardware/                ← KiCad, CAD, exported BOM
 └── tools/                   ← flashing, log replay, sensor calibration
@@ -103,6 +105,7 @@ pytest                        # unit tests (Cn² estimator, state mirror)
 ```
 
 Broker config: [`src/orchestrator/broker_config/mosquitto.conf`](orchestrator/src/orchestrator/broker_config/mosquitto.conf).
+Guía de la Pi 5 (Mosquitto 2, Node-RED y SQLite): [`docs/Guia_Raspberry_Mosquitto2_NodeRED_SQLite.md`](docs/Guia_Raspberry_Mosquitto2_NodeRED_SQLite.md) ([PDF](docs/Guia_Raspberry_Mosquitto2_NodeRED_SQLite.pdf)).
 Architecture: [`docs/06-orchestrator-architecture.md`](docs/06-orchestrator-architecture.md).
 
 ---
