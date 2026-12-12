@@ -21,7 +21,7 @@
 // ---------------------------------------------------------------------------
 namespace pins {
 constexpr int HEATER_PWM          = 23;  // LEDC -> MCP1407 -> IRFZ44, 24 V NiChrome
-constexpr int CTRL_SENSOR_1WIRE   = 4;   // all DS18B20s (Cn² array + control), 4.7 kΩ to 3V3
+constexpr int CTRL_SENSOR_1WIRE   = 4;   // every DS18B20, 4.7 kΩ pull-up to 3V3
 constexpr int RELAY1_SPARE        = 33;  // unused / spare, digital output
 constexpr int RELAY2_INLET_FANS   = 25;  // inlet fans: mix gases inside the chamber
 constexpr int RELAY3_OUTLET_FANS  = 26;  // outlet fans: clear-up / discharge gases
@@ -33,16 +33,11 @@ constexpr int STATUS_LED          = 2;   // onboard LED on the DevKit V1
 // The ESP32 has its own supply (for example a USB hub). It is not fed from
 // that rail or from a 5 V output of the control box.
 
-// Control sensor on the shared GPIO 4 bus. All zeros = not assigned yet.
-// sensors.cpp must not treat a 1-Wire search index as this device.
-// TODO: set this to the control sensor's ROM address.
-constexpr uint8_t CTRL_SENSOR_ROM[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-
-// Coil level for "relay on". The confirmed map does not state polarity.
-// 1 / 0 match the Arduino HIGH / LOW values the previous fan output used
-// (active-high). The heater-board bench sketch assumes active-low instead.
-constexpr int RELAY_LEVEL_ON  = 1;
-constexpr int RELAY_LEVEL_OFF = 0;
+// Active-low relays: ON drives the pin to GND.
+// RELAY_LEVEL_ON = LOW (0), RELAY_LEVEL_OFF = HIGH (1). board_config.h does
+// not include Arduino.h. Write RELAY_LEVEL_OFF before pinMode(OUTPUT).
+constexpr int RELAY_LEVEL_ON  = 0;
+constexpr int RELAY_LEVEL_OFF = 1;
 
 constexpr int relayLevel(bool on) {
   return on ? RELAY_LEVEL_ON : RELAY_LEVEL_OFF;
@@ -56,15 +51,14 @@ constexpr int   HEATER_PWM_FREQ_HZ  = 200;   // within 100–500 Hz band
 constexpr int   HEATER_PWM_RES_BITS = 10;    // 0..1023 duty resolution
 
 // ---------------------------------------------------------------------------
-// Safety limits — PROJECT_SEED §5/§8. Firmware-enforced, independent of MQTT.
+// Hard safety limits. Placeholders, TODO: Vicente has not set the real numbers.
+// cmd/limits may tighten these and must not loosen them.
 // ---------------------------------------------------------------------------
-constexpr float CTRL_OVERTEMP_C       = 90.0f;  // control sensor hard cutoff
-constexpr float ARRAY_OVERTEMP_C      = 60.0f;  // PMMA wall protection
-constexpr uint32_t MQTT_TIMEOUT_MS    = 30000;  // -> SAFE_OFF if exceeded
-constexpr int   SENSOR_FAIL_LIMIT     = 5;      // consecutive 1-Wire errors
+constexpr float    HARD_TEMP_MAX_C          = 60.0f;     // TODO °C
+constexpr float    MAX_DUTY                 = 1.0f;      // TODO absolute ceiling
+constexpr uint32_t MAX_HEATER_ON_MS         = 3600000;   // TODO continuous on
+constexpr uint32_t HEARTBEAT_TIMEOUT_MS     = 10000;     // TODO placeholder
+constexpr uint32_t SENSOR_LOSS_TIMEOUT_MS   = 10000;     // TODO placeholder
 
-// ---------------------------------------------------------------------------
-// Timing
-// ---------------------------------------------------------------------------
-constexpr uint32_t CONTROL_PERIOD_MS  = 1000;   // 1 Hz (DS18B20 conversion)
-constexpr int   ARRAY_SENSOR_COUNT    = 5;
+constexpr uint32_t CONTROL_PERIOD_MS = 1000;  // DS18B20 publish cadence
+constexpr int      MAX_DS18B20       = 8;

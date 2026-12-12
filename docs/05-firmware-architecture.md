@@ -1,37 +1,57 @@
 # 05 — Firmware Architecture (ESP32)
 
-Detail in [`PROJECT_SEED.md` §5](../PROJECT_SEED.md). Code:
-[`firmware/esp32-module/`](../firmware/esp32-module/).
-
-The sections below describe the single-loop firmware in that tree.
-A planned FreeRTOS split for the as-built heater-driver board (GPIO23 PWM,
-four relays, heater sequencing) is in
+The module is a command-driven box. The system picture is
 [`firmware/esp32-module/docs/ARCHITECTURE.md`](../firmware/esp32-module/docs/ARCHITECTURE.md).
+Code: [`firmware/esp32-module/`](../firmware/esp32-module/).
+
+```mermaid
+flowchart LR
+  esp["ESP32"]
+  pi["Pi orchestrator + HTML"]
+  pc["PC browser"]
+  esp <-->|"MQTT"| pi
+  pc --> pi
+```
 
 ## Stack
-PlatformIO + Arduino framework. Libraries: `OneWire` + `DallasTemperature`,
-`PubSubClient`, `ArduinoJson`, built-in `LEDC` + WiFi.
+PlatformIO + Arduino. Libraries: `OneWire`, `DallasTemperature`,
+`PubSubClient`, `ArduinoJson`, LEDC, WiFi.
 
-## Module layout
+## What the module does
+It applies `cmd/heater`, `cmd/fan_in`, `cmd/fan_out`, and `cmd/spare`.
+It publishes every DS18B20 on GPIO 4, tagged by ROM, about once a second,
+and a `status` message with duty, relay states, faults, uptime, and RSSI.
+There is no PID and no session sequence.
+
+## Safety layer
+The only exception. PWM 0, then relay 4 opens. Fans stay as last commanded.
+
+| Condition | Result | Limit |
+|---|---|---|
+| Missed heartbeat | heater cut | `HEARTBEAT_TIMEOUT_MS` = 10000, TODO |
+| No valid array reading | heater cut | `SENSOR_LOSS_TIMEOUT_MS`, TODO |
+| Max valid reading too high | heater cut, latched | `HARD_TEMP_MAX_C`, TODO |
+| Duty above the cap | clamped | `MAX_DUTY`, TODO |
+| Continuous heater-on too long | heater cut, not latched | `MAX_HEATER_ON_MS`, TODO |
+
+`cmd/limits` may tighten these and is clamped if it asks for a looser value.
+`cmd/reset_fault` clears the overtemperature latch only after the array is
+back under the ceiling. Boot, watchdog reset, and brownout leave every relay
+OFF and duty 0. Relays are active-low. The OFF level is written before
+`pinMode(OUTPUT)`.
+
+## Files
 | File | Responsibility |
 |---|---|
-| `main.cpp` | 1 Hz control loop, state transitions, telemetry |
-| `state_machine.{h,cpp}` | `State` enum + names (IDLE…FAULT) |
-| `heater.{h,cpp}` | LEDC PWM on GPIO 23 + PID; `cutoff()` forces duty 0 and deasserts the GPIO 27 heater-supply relay |
-| `sensors.{h,cpp}` | All DS18B20s on GPIO 4. `ctrl` is `CTRL_SENSOR_ROM` (TODO); the array is the other devices |
-| `fan.{h,cpp}` | Inlet GPIO 25 (`cmd/fan_in`) and outlet GPIO 26 (`cmd/fan_out`), independent |
-| `safety.{h,cpp}` | every-cycle kill conditions, MQTT-independent |
-| `mqtt_client.{h,cpp}` | WiFi/MQTT, topic schema, command decode |
-| `board_config.h` | DevKit V1 pin map (firmware source of the GPIO numbers), PWM/safety/timing constants |
-
-## State machine
-`IDLE → HEATING → STEADY_STATE`, with `PURGING → SETTLING → READY`, plus
-`SAFE_OFF` (recoverable) and `FAULT` (latched, manual reset). See seed §5.
-
-## Control & telemetry
-- PID on the control sensor → PWM duty. 1 Hz sample (DS18B20 conversion ~750 ms).
-- Telemetry 1 Hz: 6 temps, PWM, `fan_in`, `fan_out`, fault flags. 0.1 Hz: RSSI, uptime, heap.
+| `main.cpp` | Commands, 1 Hz publish, safety cut |
+| `heater.{h,cpp}` | Open-loop duty and relay 4 order |
+| `fan.{h,cpp}` | Relays 1, 2, and 3 |
+| `sensors.{h,cpp}` | DS18B20 ROM and temperature |
+| `safety_policy.h` | Limit clamp and cut decisions |
+| `mqtt_client.{h,cpp}` | Topics in [`07-mqtt-schema.md`](07-mqtt-schema.md) |
+| `board_config.h` | Pin map and placeholder limits |
 
 ## Tests
-Pure-logic units (PID, `evaluateSafety`, command decode) → native host tests;
-1-Wire/LEDC → on-target (`esp32dev_30p` is the confirmed DevKit V1 env). See [`../firmware/esp32-module/test/`](../firmware/esp32-module/test/).
+`firmware/esp32-module/test/test_safety_policy.cpp` is a host program for the
+safety decisions. `pio run -e esp32dev_30p` and `-e esp32dev_38p` build the
+firmware.

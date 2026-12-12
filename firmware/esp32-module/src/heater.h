@@ -1,44 +1,27 @@
-// heater.h — NiChrome heater PWM drive + PID control (PROJECT_SEED §4.2, §5).
+// heater.h — open-loop NiChrome duty and relay 4 sequencing.
+// No PID. The Pi chooses the duty. ARCHITECTURE.md.
 #pragma once
 #include <stdint.h>
 
-struct PidGains {
-  float kp = 5.0f;
-  float ki = 0.1f;
-  float kd = 0.0f;
-};
-
 class Heater {
  public:
-  // Configures LEDC on pins::HEATER_PWM and forces duty to 0.
-  // Holds the 24 V heater-supply relay (digital output) off. Call once in setup().
-  // Hardware gate pulldown guarantees OFF before this runs (PROJECT_SEED §8).
+  // Relay 4 OFF before pinMode, LEDC at duty 0. Call once from setup().
   void begin();
 
-  // Open-loop: set duty 0.0..1.0 directly (bench testing / manual mode).
+  // duty > 0: close relay 4 if open, then PWM.
+  // duty == 0: PWM 0, then open relay 4.
   void setDuty(float duty01);
 
-  // Closed-loop: set target control-sensor temperature in °C.
-  void setSetpoint(float target_c);
-
-  // Run one PID step against the latest control-sensor reading.
-  // Returns the duty applied (0.0..1.0). Call at CONTROL_PERIOD_MS cadence.
-  float update(float ctrl_temp_c, float dt_s);
-
-  // Immediately force duty to 0 and deassert the 24 V supply relay.
-  // Always safe to call.
+  // Same path as setDuty(0).
   void cutoff();
 
-  void   setGains(const PidGains& g) { gains_ = g; }
-  float  duty() const { return duty_; }
+  float duty() const { return duty_; }
+  bool supplyOn() const { return supply_on_; }
 
  private:
-  void   applyDuty_(float duty01);
+  void applyDuty_(float duty01);
+  void writePwm_(float duty01);
 
-  PidGains gains_;
-  float setpoint_c_ = 0.0f;
-  float duty_       = 0.0f;
-  float integral_   = 0.0f;
-  float prev_err_   = 0.0f;
-  bool  closed_loop_ = false;
+  float duty_ = 0.0f;
+  bool supply_on_ = false;
 };

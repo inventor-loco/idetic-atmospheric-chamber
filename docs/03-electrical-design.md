@@ -32,7 +32,7 @@ Digital outputs. GPIO 25 is the inlet-fan relay, not the heater PWM pin.
 Coil polarity was not in the confirmed map. See [`PROJECT_SEED.md` §11](../PROJECT_SEED.md).
 
 ## Sensors
-- One DS18B20 1-Wire bus on GPIO 4, 4.7 kΩ pull-up to 3V3. The Cn² array and the control sensor share it. The control device is a ROM address (`CTRL_SENSOR_ROM`); which ROM is still a TODO. There is no GPIO 5 bus.
+- One DS18B20 bus on GPIO 4, 4.7 kΩ to 3V3. Every sensor is published with its ROM. There is no second bus and no control-sensor pin. Relays are active-low.
 - GPIO 34 and GPIO 35 are not in the design (no thermal-fuse status input, no current-sense ADC). The series 85 °C thermal fuse remains a hardware part; the firmware does not read it.
 
 Schematics / wiring diagrams: [`wiring-diagrams/`](wiring-diagrams/).

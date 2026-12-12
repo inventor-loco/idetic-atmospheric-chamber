@@ -34,7 +34,7 @@ De esa guía, y en particular de su Figura 1 y de las secciones 2, 4 y 6, se tom
 | SQLite | Archivo local de cada instalación; el esquema se crea **antes** de activar las escrituras; se conserva entre sesiones; modo WAL |
 | Panel | Consulta, sin autoridad de mando |
 
-Este documento compacta, para la cámara, la recepción (P4), la persistencia (P6) y la consulta (P7). No implementa la validación por magnitud ni la deduplicación de P5 y P6: el contrato de la cámara (`ctrl`, `array` de cinco elementos, `ts`) es distinto del de A/B con BME280. Si también cursa el Bloque II, complete primero la guía de preparación y su comprobación previa (SSH, servicios y versiones) y no mezcle en el mismo flujo los `P4_Flujo_Completo.json` a `P7_Flujo_Completo.json` con el flujo de la cámara.
+Este documento compacta, para la cámara, la recepción (P4), la persistencia (P6) y la consulta (P7). No implementa la validación por magnitud ni la deduplicación de P5 y P6: el contrato de la cámara (`sensors` con `rom` y `c`, más `ts`) es distinto del de A/B con BME280. Si también cursa el Bloque II, complete primero la guía de preparación y su comprobación previa (SSH, servicios y versiones) y no mezcle en el mismo flujo los `P4_Flujo_Completo.json` a `P7_Flujo_Completo.json` con el flujo de la cámara.
 
 ## 2. Objetivo de esta práctica (cámara)
 
@@ -219,7 +219,7 @@ mosquitto_sub -h 127.0.0.1 -t 'chamber/#' -v
 ```
 
 ```bash
-mosquitto_pub -h 127.0.0.1 -t chamber/m1/temps -m '{"ctrl":1.65,"array":[1.64,1.65,1.66,1.65,1.64],"ts":5}'
+mosquitto_pub -h 127.0.0.1 -t chamber/m1/temps -m '{"sensors":[{"rom":"28aabbccddeeff00","c":23.4}],"ts":5}'
 ```
 
 Si ya desactivó el anónimo, añada `-u` y `-P`. Repita la publicación desde un equipo de la LAN, usando la IP de la Pi. Si falla en la LAN y funciona en local, revise el aislamiento de clientes y el `listener`.
@@ -293,14 +293,14 @@ El esquema `$REPO/deploy/raspberry-pi/nodered/schema.sql` es el **mismo** que el
 
 **Tópicos de la cámara** (no se cambia el contrato de la cámara para adaptarlo al de P3):
 
-- `chamber/+/temps`: `{"ctrl", "array":[5], "ts"}`, con campos opcionales `adc`, `unix_ts`, `unix_ts_ms`, `ntp_ok` y `unit`.
-- `chamber/+/status`: `{"state", "pwm", "fan_in", "fan_out", "uptime_s", "rssi", "fw"}`.
+- `chamber/+/temps`: `{"sensors":[{"rom","c"}], "ts"}`. Cada sonda va con su ROM.
+- `chamber/+/status`: `{"state", "duty", "pwm", "fan_in", "fan_out", "relay_spare", "relay_heater", "faults", "uptime_s", "rssi", "fw"}`.
 
 `ts` es el tiempo de arranque del ESP32 (`millis()/1000`), análogo al `uptime_ms` del Bloque II (tiempo desde el arranque, no una fecha). Si el nodo envía también `unix_ts` (NTP), se guarda en su columna. Node-RED añade siempre `recv_ts_utc` y `recv_ts_unix` en la recepción.
 
 **Unidad de la recepción.** En el Bloque II la recepción UTC se guarda en **milisegundos** desde 1970. En este esquema, `recv_ts_unix` está en **segundos** (igual que `time.time()` del logger Python). No se ha cambiado la columna, para no romper la intercambiabilidad. El equivalente en milisegundos es `recv_ts_unix * 1000` (la consulta `query_latest25.sql` ya lo devuelve como `recv_ts_unix_ms`).
 
-Cada paquete `temps` genera una fila por lectura: `role = ctrl` con `sample_index = -1`, y cinco filas `role = array` con índices 0 a 4. Así quedan las 5 x n muestras de los cinco módulos.
+Cada paquete `temps` genera una fila por sonda: `role` es el ROM y `value` es `c`.
 
 Cree el esquema **antes** de activar las escrituras (P6): en el flujo, pulse **Crear tablas** una vez tras el Deploy. En el banco de pruebas basta con uno de los dos escritores (Node-RED o el script Python). Si los ejecuta a la vez sobre el mismo fichero, WAL lo permite, pero se duplicarán filas: este flujo no implementa la deduplicación de P6.
 
@@ -322,14 +322,14 @@ Con el suscriptor de la sección 4.4 abierto, publique:
 
 ```bash
 mosquitto_pub -h 127.0.0.1 -t chamber/m1/temps \
-  -m '{"ctrl":1.65,"array":[1.64,1.65,1.66,1.65,1.64],"adc":[2000,2001,2002,2003,2004],"ts":12,"unix_ts":1765100000,"unit":"V"}'
+  -m '{"sensors":[{"rom":"28aabbccddeeff00","c":23.4},{"rom":"28aabbccddeeff01","c":23.5}],"ts":12}'
 ```
 
-En el Debug deben aparecer seis escrituras (un `ctrl` y cinco `array`). El panel debe mostrar esas filas. Compruebe también un `status`:
+En el Debug debe aparecer una escritura por sonda del mensaje. El panel debe mostrar esas filas. Compruebe también un `status`:
 
 ```bash
 mosquitto_pub -h 127.0.0.1 -t chamber/m1/status -r \
-  -m '{"state":"IDLE","pwm":0.0,"fan_in":false,"fan_out":false,"uptime_s":12,"rssi":-50,"fw":"0.1.0-adc-test"}'
+  -m '{"state":"OFF","duty":0.0,"pwm":0.0,"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":false,"faults":[],"uptime_s":12,"rssi":-50,"fw":"0.1.0"}'
 ```
 
 Consulta directa, como `iotlab`:
@@ -345,7 +345,7 @@ sudo -u iotlab sqlite3 /home/iotlab/chamber_samples.db \
   "SELECT module_id, role, sample_index, COUNT(*) FROM samples GROUP BY 1,2,3 ORDER BY 1,3;"
 ```
 
-Una corrida sana con cinco ESP32 acaba con 5 módulos x (1 `ctrl` + 5 `array`) claves distintas. Si aún no hay ESP32, el `mosquitto_pub` anterior ya valida broker, flujo y base.
+Una corrida sana con cinco ESP32 acaba con una clave por ROM y módulo. Si aún no hay ESP32, el `mosquitto_pub` anterior ya valida broker, flujo y base.
 
 Para la prueba con hardware, flashee los cinco ESP32 (`MODULE_ID=m1` a `m5`, `MQTT_HOST` = IP de la Pi) con el firmware de producción en `firmware/esp32-module/` (DS18B20). Copie `firmware/esp32-module/secrets.ini.example` a `secrets.ini` en esa carpeta. Pines y mapa de GPIO del ESP32 DevKit V1 (30 pines): `firmware/esp32-module/include/board_config.h` y `PROJECT_SEED.md` §4.5. Otro módulo ESP32 puede necesitar otro cableado; los números están solo en `board_config.h`. La marca `ts` es el tiempo de arranque del ESP32, como se describe en la sección 6.
 

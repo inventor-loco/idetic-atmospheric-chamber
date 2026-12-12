@@ -1,26 +1,35 @@
-// mqtt_client.h — WiFi + MQTT transport and chamber topic schema.
-// PROJECT_SEED §5, §7. Wraps PubSubClient and handles (re)connection.
+// mqtt_client.h — WiFi + MQTT. Topic list: docs/ARCHITECTURE.md and PROJECT_SEED §7.
 #pragma once
 #include <Arduino.h>
 #include <stdint.h>
 #include <functional>
 #include "sensors.h"
+#include "safety_policy.h"
 
-// A decoded command from the Pi (PROJECT_SEED §7.2).
 struct Command {
-  enum Type { NONE, SETPOINT, PWM, FAN_IN, FAN_OUT, PURGE, STOP, CONFIG, OTA } type = NONE;
-  float    target_c   = 0.0f;
-  float    pwm_pct    = 0.0f;
-  bool     fan_on     = false;  // payload of fan_in or fan_out
-  uint32_t purge_s    = 0;
-  uint32_t settle_s   = 0;
-  // CONFIG payload (PID + limits) parsed straight into these:
-  float    kp = 0, ki = 0, kd = 0;
-  // OTA payload (PROJECT_SEED §7.2): firmware image to pull + integrity check.
-  String   ota_url;
-  String   ota_md5;
-  String   ota_version;
-  size_t   ota_size = 0;
+  enum Type {
+    NONE, HEATER, FAN_IN, FAN_OUT, SPARE, HEARTBEAT, RESET_FAULT, LIMITS, STOP, OTA
+  } type = NONE;
+  float duty = 0.0f;
+  bool relay_on = false;
+  LimitRequest limits = {};
+  String ota_url;
+  String ota_md5;
+  String ota_version;
+  size_t ota_size = 0;
+};
+
+struct StatusReport {
+  const char* state;
+  float duty;
+  bool fan_in;
+  bool fan_out;
+  bool relay_spare;
+  bool relay_heater;
+  uint32_t faults;
+  uint32_t uptime_s;
+  int rssi;
+  bool limits_clamped;
 };
 
 class MqttClient {
@@ -28,24 +37,17 @@ class MqttClient {
   using CommandHandler = std::function<void(const Command&)>;
 
   void begin(CommandHandler on_command);
-  void loop();                       // call every iteration; handles reconnect
+  void loop();
   bool connected() const;
-  uint32_t msSinceLastBrokerMsg() const;
 
-  // Publishers (PROJECT_SEED §7.1).
   void publishTemps(const SensorReadings& r, uint32_t ts);
-  void publishStatus(const char* state, float pwm, bool fan_in, bool fan_out,
-                     uint32_t uptime_s, int rssi);
+  void publishStatus(const StatusReport& s);
   void publishFault(const char* code, float value, uint32_t ts);
-  // OTA progress/result (PROJECT_SEED §7.1). phase: STARTED/DOWNLOADING/
-  // SUCCESS/FAILED/REJECTED. Published QoS 1, not retained.
-  void publishOta(const char* phase, int progress, const char* err,
-                  const char* version);
+  void publishOta(const char* phase, int progress, const char* err, const char* version);
 
  private:
   void reconnect_();
   void subscribe_();
 
   CommandHandler on_command_;
-  uint32_t last_broker_msg_ms_ = 0;
 };

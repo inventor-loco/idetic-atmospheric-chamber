@@ -31,8 +31,9 @@ de una sola sesión (broker público) sigue en
 ![System architecture](docs/architecture.svg)
 
 Five **1 m modules** (50 × 50 cm PMMA cross-section) form a 5 m optical path.
-Each module is electrically self-contained and controlled by its own **ESP32**,
-which talks **MQTT over WiFi** to a central **Raspberry Pi 5**:
+Each module's **ESP32** talks **MQTT** to a **Raspberry Pi 5**. The Pi serves
+an HTML site. A PC is only a browser. The picture is
+[`docs/architecture.svg`](docs/architecture.svg).
 
 - **Turbulence generation** — a serpentined **NiChrome heater wire** on the
   module floor. PWM is GPIO 23 through an MCP1407 and an IRFZ44, off a 24 V
@@ -40,13 +41,11 @@ which talks **MQTT over WiFi** to a central **Raspberry Pi 5**:
   is always on. This creates thermal convection and refractive-index fluctuations.
 - **Characterization** — a vertical array of **5 DS18B20** sensors on the side
   wall estimates **Cn²** from the temperature structure function `D_T(r)`.
-- **Closed-loop control** — one DS18B20 near the wire feeds a per-module **PID**
-  on the ESP32; a hardware/firmware **safety layer** cuts the heater on
-  over-temperature, sensor loss, or broker timeout.
+- **Open-loop heater** — the Pi sets the duty. The ESP32 safety layer can cut
+  it (PWM 0, then relay 4 off) and does not move the fans. Limits are placeholders.
 - **Fans** — inlet fans (GPIO 25, `cmd/fan_in`) mix the gases inside the chamber. Outlet fans (GPIO 26, `cmd/fan_out`) discharge them. The ESP32 has its own supply (for example a USB hub).
-- **Orchestration** — the Pi 5 hosts the **Mosquitto broker**, an **asyncio**
-  orchestrator (per-module state mirror, purge coordination, data logging), a
-  **touch UI**, and the **online Cn² analysis**.
+- **Orchestration** — the Pi hosts **Mosquitto**, the session sequences, Cn²,
+  logs, soft limits, and the **HTML site**.
 
 ### Scientific targets
 | Quantity | Target |
@@ -88,8 +87,8 @@ change `board_config.h` only.
 
 ### Firmware (ESP32 — the per-module MCU)
 `firmware/esp32-module/` is a PlatformIO + Arduino project. The control loop,
-PID, safety cutoffs, and MQTT telemetry are implemented; purge/settle timing
-and `STEADY_STATE` hysteresis are marked `TODO` for Phase 1.
+Commands, the open-loop heater, and the hard safety layer are implemented.
+Session sequences run on the Pi. Limit numbers are placeholders.
 
 ```bash
 cd firmware/esp32-module
@@ -132,8 +131,8 @@ All topics under `chamber/`, module IDs `m1`…`m5`. The schema is defined once 
 firmware's `mqtt_client.cpp`. Highlights:
 
 - **Telemetry (ESP32 → Pi):** `chamber/m{N}/temps`, `/status`, `/fault`
-- **Commands (Pi → ESP32):** `chamber/m{N}/cmd/{setpoint,fan_in,fan_out,purge,stop,config}`
-- **Broadcast:** `chamber/all/cmd/stop`, `chamber/all/cmd/purge`
+- **Commands (Pi → ESP32):** `chamber/m{N}/cmd/{heater,fan_in,fan_out,spare,heartbeat,limits,reset_fault,stop}`
+- **Broadcast:** `chamber/all/cmd/stop`, `chamber/all/cmd/heartbeat`
 
 Full table: [`docs/07-mqtt-schema.md`](docs/07-mqtt-schema.md).
 
@@ -148,8 +147,8 @@ are **non-negotiable** and apply on the bench as well as in final operation:
 - **85 °C thermal fuse** in series with every heater — never power a heater without it.
 - **10 kΩ MOSFET gate pulldown** — heater is OFF at boot, reset, and firmware update.
 - **10 A input fuse** per module on the 24 V rail.
-- Firmware kill conditions: control > 90 °C, array > 60 °C, MQTT lost > 30 s,
-  repeated sensor failure → heater 0 % / SAFE_OFF.
+- Firmware hard limits are placeholders. A trip sets PWM to 0 and then opens
+  relay 4. Fans stay as last commanded. See [`docs/04-safety.md`](docs/04-safety.md).
 - NiChrome ≥ 8 cm from any PMMA surface, on ceramic standoffs.
 
 ---

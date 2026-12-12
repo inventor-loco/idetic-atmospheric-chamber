@@ -1,9 +1,8 @@
-// main.cpp — chamber module firmware entry point.
+// main.cpp — command-driven chamber module.
 //
-// Wires together sensors, heater PID, fan, the safety layer, and MQTT into a
-// 1 Hz control loop with the state machine from PROJECT_SEED §5. This is a
-// Phase-0/1 skeleton: the control loop, safety cutoffs, and telemetry are
-// real; the purge/settle timing is stubbed where marked TODO.
+// Executes heater, fan, and spare commands and publishes DS18B20 readings.
+// Session sequences stay on the Pi. The safety layer below is the exception:
+// it can cut the heater, and it does not move the fans. See ARCHITECTURE.md.
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -17,158 +16,176 @@
 #include "ota.h"
 
 namespace {
-Sensors    sensors;
-Heater     heater;
-Fan        fan;
+Sensors sensors;
+Heater heater;
+Fan fan;
 MqttClient mqtt;
-Ota        ota;
+Ota ota;
 
-State    state = State::IDLE;
-uint32_t last_control_ms = 0;
-uint32_t purge_until_ms  = 0;
-uint32_t settle_until_ms = 0;
+uint32_t last_publish_ms = 0;
+uint32_t last_heartbeat_ms = 0;
+uint32_t last_valid_ms = 0;
+uint32_t heater_on_since = 0;
+uint32_t latched = 0;
+bool limits_clamped = false;
+bool ota_pending = false;
+Command ota_req;
 
-// OTA is handled in the main loop (never inside the MQTT callback): the command
-// only stages a request, which loop() runs once the heater is confirmed off.
-bool     ota_pending = false;
-Command  ota_req;
-
-// OTA is permitted only in states where the heater is already off. It is
-// refused while heating/purging so an update can never interrupt a live heater.
-bool otaAllowed(State s) {
-  return s == State::IDLE || s == State::SAFE_OFF ||
-         s == State::READY || s == State::FAULT;
+HardLimits hardLimits() {
+  return {HARD_TEMP_MAX_C, MAX_DUTY, MAX_HEATER_ON_MS, HEARTBEAT_TIMEOUT_MS,
+          SENSOR_LOSS_TIMEOUT_MS};
 }
 
-void enterSafeOff(const char* reason) {
-  heater.cutoff();
-  fan.setOutlet(true);       // discharge while cooling down; inlet stays as commanded
-  state = State::SAFE_OFF;
-  mqtt.publishFault(reason, 0.0f, millis() / 1000);
+HardLimits effective = {};
+SensorReadings last = {};
+
+uint32_t ageMs(uint32_t since, uint32_t now) { return now - since; }
+
+SafetyView viewAt(uint32_t now) {
+  SafetyView v;
+  v.any_valid = last.any_valid;
+  v.max_valid_c = last.max_valid_c;
+  v.ms_since_valid = ageMs(last_valid_ms, now);
+  v.ms_since_heartbeat = ageMs(last_heartbeat_ms, now);
+  v.heater_on = heater.duty() > 0.0f;
+  v.heater_on_ms = v.heater_on ? ageMs(heater_on_since, now) : 0;
+  v.latched = latched;
+  return v;
+}
+
+void noteHeater(float duty, uint32_t now) {
+  if (duty > 0.0f) {
+    if (heater_on_since == 0) heater_on_since = now;
+  } else {
+    heater_on_since = 0;
+  }
+}
+
+bool heaterAllowed(uint32_t now) {
+  SafetyView v = viewAt(now);
+  if (latched & FAULT_OVERTEMP) return false;
+  if (v.ms_since_heartbeat > effective.heartbeat_timeout_ms) return false;
+  if (v.ms_since_valid > effective.sensor_loss_timeout_ms) return false;
+  return true;
 }
 
 void onCommand(const Command& c) {
+  const uint32_t now = millis();
   switch (c.type) {
-    case Command::SETPOINT:
-      heater.setSetpoint(c.target_c);
-      if (state == State::IDLE || state == State::SAFE_OFF || state == State::READY)
-        state = State::HEATING;
+    case Command::HEATER: {
+      if (c.duty > 0.0f && !heaterAllowed(now)) break;
+      const float duty = clampDuty(c.duty, effective.max_duty);
+      heater.setDuty(duty);
+      noteHeater(heater.duty(), now);
       break;
-    case Command::PWM:
-      heater.setDuty(c.pwm_pct / 100.0f);
-      state = State::HEATING;
-      break;
+    }
     case Command::FAN_IN:
-      fan.setInlet(c.fan_on);    // mix gases inside the chamber
+      fan.setInlet(c.relay_on);
       break;
     case Command::FAN_OUT:
-      fan.setOutlet(c.fan_on);   // clear-up / discharge
+      fan.setOutlet(c.relay_on);
       break;
-    case Command::PURGE:
-      heater.cutoff();
-      fan.setOutlet(true);
-      purge_until_ms  = millis() + c.purge_s * 1000;
-      settle_until_ms = purge_until_ms + c.settle_s * 1000;
-      state = State::PURGING;
+    case Command::SPARE:
+      fan.setSpare(c.relay_on);
       break;
+    case Command::HEARTBEAT:
+      last_heartbeat_ms = now;
+      break;
+    case Command::RESET_FAULT:
+      if (resetFaultAllowed(latched, viewAt(now), effective)) latched = 0;
+      break;
+    case Command::LIMITS: {
+      LimitUpdate u = applyLimits(hardLimits(), effective, c.limits);
+      effective = u.effective;
+      if (u.clamped) limits_clamped = true;
+      break;
+    }
     case Command::STOP:
-      enterSafeOff("STOP_CMD");
-      break;
-    case Command::CONFIG:
-      heater.setGains({c.kp, c.ki, c.kd});
+      heater.cutoff();
+      noteHeater(0.0f, now);
       break;
     case Command::OTA:
-      if (otaAllowed(state)) {
-        heater.cutoff();          // belt-and-braces before staging the update
+      if (heater.duty() == 0.0f) {
         ota_req = c;
         ota_pending = true;
       } else {
-        mqtt.publishOta("REJECTED", 0, "unsafe_state", c.ota_version.c_str());
+        mqtt.publishOta("REJECTED", 0, "heater_on", c.ota_version.c_str());
       }
       break;
     default:
       break;
   }
 }
+
+State reportedState() {
+  if (latched & FAULT_OVERTEMP) return State::FAULT;
+  if (heater.duty() > 0.0f) return State::ON;
+  return State::OFF;
+}
 }  // namespace
 
 void setup() {
   Serial.begin(115200);
   pinMode(pins::STATUS_LED, OUTPUT);
-
-  // Relay 1 is spare. Hold it off; nothing in the control loop drives it.
-  digitalWrite(pins::RELAY1_SPARE, relayLevel(false));
-  pinMode(pins::RELAY1_SPARE, OUTPUT);
-  digitalWrite(pins::RELAY1_SPARE, relayLevel(false));
+  effective = hardLimits();
+  const uint32_t now = millis();
+  last_heartbeat_ms = now;
+  last_valid_ms = now;
 
   sensors.begin();
-  heater.begin();   // forces duty 0 (hardware pulldown guarantees boot-safe)
+  heater.begin();
   fan.begin();
   mqtt.begin(onCommand);
   ota.begin([](const char* phase, int progress, const char* err) {
     mqtt.publishOta(phase, progress, err, ota_req.ota_version.c_str());
   });
-
   Serial.printf("chamber module %s fw %s booted\n", MODULE_ID, CHAMBER_FW_VERSION);
 }
 
 void loop() {
   mqtt.loop();
 
-  // Staged OTA runs here, outside the MQTT callback. ota.run() blocks while it
-  // streams the image and reboots on success; on failure we stay in SAFE_OFF on
-  // the current firmware. Heater is already cut (onCommand + here).
   if (ota_pending) {
     ota_pending = false;
     heater.cutoff();
-    state = State::SAFE_OFF;
+    noteHeater(0.0f, millis());
     ota.run(ota_req.ota_url, ota_req.ota_md5, ota_req.ota_size);
     return;
   }
 
   const uint32_t now = millis();
-  if (now - last_control_ms < CONTROL_PERIOD_MS) return;
-  const float dt_s = (now - last_control_ms) / 1000.0f;
-  last_control_ms = now;
+  if (now - last_publish_ms < CONTROL_PERIOD_MS) return;
+  last_publish_ms = now;
 
-  // 1) Read sensors.
-  SensorReadings r = sensors.read();
+  last = sensors.read();
+  if (last.any_valid) last_valid_ms = now;
 
-  // 2) Safety layer — runs every cycle regardless of state (PROJECT_SEED §8).
-  FaultCode fault = evaluateSafety(r, sensors.consecutiveFailures(),
-                                   mqtt.msSinceLastBrokerMsg());
-  if (fault != FaultCode::NONE && state != State::FAULT) {
+  SafetyDecision d = evaluateSafetyPolicy(effective, viewAt(now));
+  latched = d.latch;
+  if (d.cut_heater) {
+    const bool was_on = heater.duty() > 0.0f;
     heater.cutoff();
-    fan.setOutlet(true);
-    // MQTT timeout is recoverable -> SAFE_OFF; the rest latch as FAULT.
-    state = (fault == FaultCode::MQTT_TIMEOUT) ? State::SAFE_OFF : State::FAULT;
-    mqtt.publishFault(faultName(fault),
-                      fault == FaultCode::OVERTEMP_CTRL ? r.ctrl_c : 0.0f,
-                      now / 1000);
+    noteHeater(0.0f, now);
+    if (was_on) {
+      if (d.active & FAULT_OVERTEMP) mqtt.publishFault("OVERTEMP", last.max_valid_c, now / 1000);
+      else if (d.active & FAULT_HEARTBEAT) mqtt.publishFault("HEARTBEAT", 0.0f, now / 1000);
+      else if (d.active & FAULT_SENSOR_LOSS) mqtt.publishFault("SENSOR_LOSS", 0.0f, now / 1000);
+      else if (d.active & FAULT_ON_TIME) mqtt.publishFault("ON_TIME", 0.0f, now / 1000);
+    }
   }
 
-  // 3) State-driven actuation.
-  switch (state) {
-    case State::HEATING:
-    case State::STEADY_STATE:
-      if (r.ctrl_ok) heater.update(r.ctrl_c, dt_s);
-      // TODO: transition HEATING -> STEADY_STATE on setpoint-reached hysteresis.
-      break;
-    case State::PURGING:
-      if (now >= purge_until_ms) state = State::SETTLING;
-      break;
-    case State::SETTLING:
-      fan.setOutlet(false);
-      if (now >= settle_until_ms) state = State::READY;
-      break;
-    default:
-      break;  // IDLE / READY / SAFE_OFF / FAULT: heater already off
-  }
-
-  // 4) Telemetry (PROJECT_SEED §7.1).
-  mqtt.publishTemps(r, now / 1000);
-  mqtt.publishStatus(stateName(state), heater.duty(), fan.inletOn(), fan.outletOn(),
-                     now / 1000, WiFi.RSSI());
-
+  mqtt.publishTemps(last, now / 1000);
+  StatusReport s;
+  s.state = stateName(reportedState());
+  s.duty = heater.duty();
+  s.fan_in = fan.inletOn();
+  s.fan_out = fan.outletOn();
+  s.relay_spare = fan.spareOn();
+  s.relay_heater = heater.supplyOn();
+  s.faults = d.active;
+  s.uptime_s = now / 1000;
+  s.rssi = WiFi.RSSI();
+  s.limits_clamped = limits_clamped;
+  mqtt.publishStatus(s);
   digitalWrite(pins::STATUS_LED, mqtt.connected() ? HIGH : LOW);
 }

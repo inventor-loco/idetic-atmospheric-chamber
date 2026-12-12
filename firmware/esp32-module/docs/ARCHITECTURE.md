@@ -1,299 +1,180 @@
-# Concurrent firmware architecture (ESP32 heater module)
+# Chamber architecture
 
-Design note for the firmware planned for the as-built heater-driver board.
-Documentation only: the PlatformIO sources in this directory still run the
-single 1 Hz loop in
-[`docs/05-firmware-architecture.md`](../../../docs/05-firmware-architecture.md).
+Decided 12 Dec 2026. The ESP32 module is a command-driven sensor and actuator
+box. Session routines live on the Raspberry Pi. This file is the contract the
+firmware in this directory implements. Pin numbers live only in
+[`include/board_config.h`](../include/board_config.h).
 
-Hardware record:
-[`hardware/heater-driver-pcb/README.md`](../../../hardware/heater-driver-pcb/README.md).
-Bench sketch:
-[`heater_board_test.ino`](../../../hardware/heater-driver-pcb/firmware/heater_board_test/heater_board_test.ino).
-
-Relay operate time, the pause between PWM 0 and opening the 24 V relay, and
-every timeout and temperature limit below are **TODO**. Confirm them on
-hardware before assigning numbers.
-
-## Hardware this design drives
-
-ESP32 DevKit V1. Heater path:
-
-```text
-GPIO23 PWM  →  MCP1407 (VDD = 12 V, always on)  →  IRFZ44 low-side  →  24 V NiChrome (~8 A)
-```
-
-The 12 V gate-driver rail is always on. Relay 4 is what connects the 24 V
-rail. R3 (10 kΩ, gate to ground) holds the MOSFET off when GPIO23 is not
-driving. DS18B20 devices share one 1-Wire bus on GPIO4, with a 4.7 kΩ pull-up
-to 3V3.
-
-| Function | GPIO | Load on this module |
-|---|---|---|
-| Heater PWM (LEDC) | 23 | MCP1407 input, then the IRFZ44 gate |
-| DS18B20 1-Wire | 4 | One bus, one or more sensors |
-| Relay 1 | 33 | Unused. Left inactive for the life of the process |
-| Relay 2 | 25 | Inlet fans |
-| Relay 3 | 26 | Outlet fans |
-| Relay 4 | 27 | 24 V supply for the heater circuit |
-
-Relay number to GPIO is the bench-sketch order: `RELAY_PINS[] = {33, 25, 26, 27}`,
-so relay 1 is GPIO33. The sketch drives that board active-low
-(`RELAY_ACTIVE_LOW`): closing a relay drives the pin low, opening it drives
-the pin high. The inactive level is written before the pin becomes an output,
-as `relaysBegin()` does, so a coil cannot click while the pin is configured.
-
-[`PROJECT_SEED.md`](../../../PROJECT_SEED.md) §4.5 and
-[`include/board_config.h`](../include/board_config.h) still assign heater PWM
-to GPIO 25 and a single fan switch to GPIO 26. Those files are unchanged.
-This note follows the built board, which uses GPIO23 for PWM and GPIO25 for
-relay 2.
-
-## Tasks and queues
-
-Three FreeRTOS tasks. The control task is the only writer of the relay GPIOs
-and of the LEDC duty. The LEDC peripheral generates the PWM waveform; after
-the duty register is set, that waveform costs no CPU time.
-
-Suggested core pinning: Wi-Fi and the MQTT task on core 0, which is where the
-Arduino-ESP32 Wi-Fi task already runs, and the sensor and control tasks on
-core 1.
+## Who does what
 
 ```mermaid
-flowchart TB
-  sensor["Sensor task, core 1 suggested<br/>DS18B20 bus on GPIO4"]
-  readings["readings queue"]
-  telemetry["telemetry queue"]
-  control["Control task, core 1 suggested<br/>sole owner of relays and PWM"]
-  mqtt["MQTT task, core 0 suggested<br/>Wi-Fi and MQTT client"]
-  commands["command queue"]
-  broker["MQTT broker"]
-  ledc["LEDC<br/>GPIO23"]
-  relays["Relays<br/>GPIO33, 25, 26, 27"]
+flowchart LR
+  subgraph modules [One ESP32 per module]
+    esp["ESP32 DevKit V1<br/>commands and DS18B20 stream"]
+  end
+  subgraph pi [Raspberry Pi]
+    broker["Mosquitto"]
+    orch["Orchestrator<br/>sessions, Cn², logs, soft limits"]
+    web["HTML site and digital twin"]
+  end
+  pc["PC browser"]
 
-  sensor -->|"scan"| readings
-  sensor -->|"scan"| telemetry
-  readings --> control
-  telemetry --> mqtt
-  commands --> control
-  mqtt -->|"publish temperatures"| broker
-  broker -->|"heater, fan_in, fan_out, heartbeat"| mqtt
-  mqtt -->|"decoded command"| commands
-  control --> ledc
-  control --> relays
+  esp <-->|"MQTT"| broker
+  broker --- orch
+  orch --- web
+  pc -->|"browser only"| web
 ```
 
-A FreeRTOS queue has one consumer. The sensor task therefore posts each scan
-to two queues.
+### ESP32 (one per module)
 
-| Queue | Producer | Consumer | What moves |
-|---|---|---|---|
-| `readings` | Sensor | Control | One bus scan: a CRC-valid temperature per ROM, or a presence / CRC failure. The send does not block the sensor. A full queue means control missed a sample; that age counts toward the dropout failsafe. |
-| `telemetry` | Sensor | MQTT | The same scan, for publication. Zero-wait send. A full queue drops the sample. Telemetry is QoS 0. |
-| `commands` | MQTT | Control | Heater duty, `fan_in`, `fan_out`, heartbeat, link-down, and the existing stop command. |
+It executes commands and holds no session logic. It does not decide when to
+purge, fill fog, mix, settle, measure, or discharge.
 
-The control task waits on `commands` with a bounded timeout so it can still
-expire the relay timer, the PWM-off dwell, and the failsafe ages when no
-message arrives.
+Commands it executes:
 
-### Sensor task
+| Topic | Payload | Effect |
+|---|---|---|
+| `chamber/m{N}/cmd/heater` | `{"duty": 0.35}` | Open-loop duty, 0.0 to 1.0. See heater sequencing. |
+| `chamber/m{N}/cmd/fan_in` | `{"on": true}` | Relay 2, inlet fans. |
+| `chamber/m{N}/cmd/fan_out` | `{"on": true}` | Relay 3, outlet fans. |
+| `chamber/m{N}/cmd/spare` | `{"on": false}` | Relay 1, spare. |
+| `chamber/m{N}/cmd/stop` and `chamber/all/cmd/stop` | `{}` | Heater duty 0. Fans stay as last commanded. |
 
-1. Search the bus and keep family `0x28` (DS18B20), the same search the bench sketch runs.
-2. Start a conversion on every device at once: reset, Skip ROM (`0xCC`), Convert T (`0x44`).
-3. `vTaskDelay` for about 750 ms, the 12-bit conversion time. This wait yields. It is outside any critical section. The bench sketch waits the same 750 ms bound (or polls completion, up to 800 ms, on external power).
-4. Read each scratchpad: reset, Match ROM (`0x55`), Read Scratchpad (`0xBE`), check CRC-8. A CRC failure or a missing presence pulse is reported as a failure, and that ROM is omitted from the published temperatures.
-5. Post the scan to `readings` and `telemetry`.
+About once a second it publishes every DS18B20 reading, tagged by ROM, and a
+state message: heater duty, each relay, active faults, uptime, RSSI.
 
-1-Wire slots (reset, write bit, read bit) run in a short critical section
-(`portENTER_CRITICAL`, as the bench sketch already does around each slot).
-That holds off interrupts on the core that is bit-banging, so a Wi-Fi
-interrupt cannot stretch a slot when the sensor task shares a core with
-Wi-Fi. Pinning the sensor task to core 1 puts those Wi-Fi interrupts on the
-other core as well. A slot that is still corrupted fails the scratchpad CRC,
-which is the backstop: the sample is not published and not treated as a
-temperature.
+### ESP32 safety layer
 
-On the bench, a bit-bang that switches GPIO4 with `pinMode()` missed slot
-timing on recent ESP32 Arduino cores, because `pinMode()` is too slow. The
-driver that read the sensors writes the GPIO output latch and the
-output-enable bit directly. This design uses that approach.
-`heater_board_test.ino` still calls `pinMode()` inside its critical sections;
-that sketch is the slow path.
+The Pi cannot override this layer. It is the single exception to the
+command-driven box.
 
-### MQTT task
+Order of authority: hardware fuses, then these compiled hard limits, then Pi
+soft limits, then the operator.
 
-Brings up Wi-Fi and the MQTT client, publishes temperatures from
-`telemetry`, and subscribes to the command topics and the heartbeat. Each
-accepted payload is decoded and posted to `commands`. A broker disconnect is
-posted as link-down. Malformed JSON is dropped and is not queued.
+- Boot, watchdog reset, and brownout run `setup()` again. That leaves every
+  relay OFF and the heater duty at 0. OFF is written before `pinMode(OUTPUT)`.
+- Heartbeat: the Pi publishes `cmd/heartbeat`. If none arrives within
+  `HEARTBEAT_TIMEOUT_MS` (placeholder 10000, TODO), the heater is cut.
+- Sensor loss: if no valid CRC reading arrives from the array for
+  `SENSOR_LOSS_TIMEOUT_MS` (placeholder, TODO), the heater is cut.
+- Overtemperature: if the maximum of all valid array readings exceeds
+  `HARD_TEMP_MAX_C` (placeholder, TODO), the heater is cut and the fault
+  latches.
+- Duty cap: commanded duty is clamped to `MAX_DUTY` (placeholder).
+- On-time cap: `MAX_HEATER_ON_MS` of continuous heater-on (placeholder, TODO)
+  cuts the heater. The continuous interval starts again only after the heater
+  is off. This cut is not latched.
+- A latched fault clears only on `cmd/reset_fault`, and only once the cause
+  is gone. While overtemperature is latched, a heater-on command is ignored.
+- Hard limits are compiled in. `cmd/limits` may tighten them and must not
+  loosen them. A looser value is clamped to the compiled ceiling.
 
-The task does not write GPIO or LEDC.
+Heater cut means PWM 0, then relay 4 opens. Fans stay as last commanded.
 
-### Control task
+There is no PID and no control-sensor ROM. The heater is open loop. The Pi
+sets the duty and reads the DS18B20 array. The safety layer uses the whole
+array.
 
-Owns relay 1–4 and the LEDC duty on GPIO23. At boot, before any command is
-applied: LEDC is configured at duty 0, and every relay pin is driven inactive
-(high) before it becomes an output. State is OFF.
+### Raspberry Pi
 
-LEDC frequency and duty resolution for this module are TODO (confirm on
-hardware). The bench sketch programs GPIO23 at 1 kHz, 8-bit.
-[`PROJECT_SEED.md`](../../../PROJECT_SEED.md) §4.5 specifies a 100–500 Hz band
-on the GPIO 25 map.
+The Pi runs Mosquitto, the heartbeat, and every session sequence (purge, fog
+fill, mix, settle, measure, discharge). It estimates Cn² from the array,
+writes timestamped logs, applies soft limits that are tighter than the ESP32
+hard limits, and does cross-module checks (for example how many heaters may
+run at once on the shared 24 V supply). It serves the HTML site and the
+digital twin.
 
-Fan commands switch relay 2 (`fan_in`) and relay 3 (`fan_out`) directly.
-Relay 1 stays inactive in every state. Fan commands stay available in FAULT;
-the failsafe sequence below switches the heater path only.
+### PC
+
+A browser pointed at the Pi's site. It is not a second controller.
+
+## Hardware
+
+ESP32 DevKit V1 (30-pin). A different module changes `board_config.h` only.
+The ESP32 has its own supply (for example a USB hub). The 12 V rail that
+feeds the MCP1407 is always on.
+
+```text
+GPIO23 PWM  →  MCP1407 (12 V, always on)  →  IRFZ44 low-side  →  24 V NiChrome
+```
+
+Relays are active-low: ON drives the pin to GND. `RELAY_LEVEL_ON` is LOW and
+`RELAY_LEVEL_OFF` is HIGH.
+
+| Function | GPIO | Role |
+|---|---|---|
+| Heater PWM | 23 | LEDC duty into the MCP1407 |
+| DS18B20 bus | 4 | Every sensor on one bus, 4.7 kΩ to 3V3 |
+| Relay 1 | 33 | Spare, `cmd/spare` |
+| Relay 2 | 25 | Inlet fans, `cmd/fan_in` |
+| Relay 3 | 26 | Outlet fans, `cmd/fan_out` |
+| Relay 4 | 27 | 24 V heater supply |
+| Status LED | 2 | Onboard LED |
+
+The series 85 °C thermal fuse is unchanged hardware. Whether it stays in the
+design is still TODO. The firmware does not read a fuse GPIO.
 
 ## Heater sequencing
 
-Relay 4 changes state only while heater current is zero. The on path closes
-relay 4 first and raises PWM only after the contact has settled. The off path
-writes PWM 0 first and opens relay 4 only after the load current has fallen.
-The relay therefore never switches the ~8 A NiChrome load.
-
-Both waits are TODO. Confirm the relay operate time and the current-fall
-dwell on hardware.
-
-```mermaid
-stateDiagram-v2
-  direction TB
-  [*] --> OFF
-  state "OFF<br/>relays open, PWM 0" as OFF
-  state "ARMING<br/>relay 4 closed, PWM 0" as ARMING
-  state "ON<br/>relay 4 closed, PWM at duty" as ON
-  state "FAULT<br/>PWM 0, relay 4 open, latched" as FAULT
-  OFF --> ARMING: heater-on
-  ARMING --> ON: relay time elapsed, ramp PWM
-  ARMING --> OFF: heater-off before the ramp
-  ON --> OFF: heater-off
-  OFF --> FAULT: failsafe
-  ARMING --> FAULT: failsafe
-  ON --> FAULT: failsafe
-```
-
-| State | Relay 4 | PWM | How it is entered |
-|---|---|---|---|
-| OFF | open | 0 | Boot, or a completed heater-off command |
-| ARMING | closed | 0 | Heater-on from OFF. PWM stays 0 until the relay time elapses |
-| ON | closed | commanded duty, after the ramp | Relay time elapsed |
-| FAULT | open | 0 | Failsafe. Heater-on is refused. Cleared only by a reboot, which starts at OFF |
-
-A duty update that arrives while ON is written straight to LEDC. Relay 4
-stays closed, so a duty change does not cycle the contact. A new duty that
-arrives during ARMING replaces the ramp target and keeps the original relay
-deadline.
-
-### Heater-on command
-
-Duty above 0, and the state is not FAULT. From OFF the control task closes
-relay 4, enters ARMING, and leaves PWM at 0. When the relay deadline passes
-it ramps PWM from 0 to the commanded duty and enters ON. Ramp shape and
-duration are TODO.
+Duty above 0 closes relay 4 if it is open, leaves it closed if it is already
+closed, then writes the PWM on GPIO23. Duty 0 writes PWM 0 first, then opens
+relay 4. No dwell is inserted. Relay operate time and current-fall time are
+TODO and are not delays in this firmware.
 
 ```mermaid
 sequenceDiagram
-  participant Broker
-  participant MQTT as MQTT task
-  participant Q as Command queue
-  participant Ctrl as Control task
-  participant Relay as Relay 4
-  participant LEDC as LEDC PWM
-  Broker->>MQTT: cmd/heater, duty above 0
-  MQTT->>Q: heater command
-  Q->>Ctrl: dequeue
-  Ctrl->>Relay: close
-  Note over Ctrl,Relay: PWM stays 0 for the relay operate time, TODO
-  Ctrl->>LEDC: ramp duty up from 0
-  Note over Relay,LEDC: relay 4 is already closed
+  participant Pi
+  participant ESP as ESP32
+  participant R4 as Relay 4
+  participant PWM as GPIO23
+  Pi->>ESP: cmd/heater duty above 0
+  ESP->>R4: ON, or stay ON
+  ESP->>PWM: apply duty
+  Pi->>ESP: cmd/heater duty 0
+  ESP->>PWM: duty 0
+  ESP->>R4: OFF
 ```
 
-### Heater-off command
+## MQTT
 
-Duty 0, from ARMING or ON. LEDC duty goes to 0 first. After the current-fall
-dwell (TODO) the control task opens relay 4 and enters OFF. From OFF a duty
-of 0 leaves the outputs as they are. From ARMING the PWM is already 0, so
-the same order only opens the relay.
+Module ids are `m1`…`m5`. Commands are QoS 1. Telemetry is QoS 0. `status`
+is retained.
 
 ```mermaid
-sequenceDiagram
-  participant Broker
-  participant MQTT as MQTT task
-  participant Q as Command queue
-  participant Ctrl as Control task
-  participant LEDC as LEDC PWM
-  participant Relay as Relay 4
-  Broker->>MQTT: cmd/heater, duty 0
-  MQTT->>Q: heater off
-  Q->>Ctrl: dequeue
-  Ctrl->>LEDC: duty 0
-  Note over Ctrl,LEDC: load current falls, dwell TODO
-  Ctrl->>Relay: open
-  Note over Relay: contact opens with heater current at zero
+flowchart LR
+  pi["Pi orchestrator"]
+  esp["ESP32 module"]
+  pi -->|"cmd/heater, fan_in, fan_out, spare,<br/>heartbeat, limits, reset_fault, stop"| esp
+  esp -->|"temps, status, fault"| pi
 ```
 
-If a failsafe condition is already true when that sequence finishes, the
-state is FAULT rather than OFF.
-
-## Failsafes
-
-On any condition below, the control task runs the heater-off order (PWM 0,
-then relay 4 open) and latches FAULT. Inlet and outlet relays hold the last
-fan command. Boot is safe without a failsafe: every relay open, PWM 0.
-
-| Condition | What the control task measures | Limit |
+| Topic | Direction | Payload |
 |---|---|---|
-| MQTT loss or missed heartbeat | Age since the last dequeued heartbeat, and age since link-down was queued | TODO. Confirm on hardware |
-| Sensor dropout or CRC failure | Age of the last CRC-valid scan, or the consecutive-failure count. Which predicate is used is itself TODO | TODO. Confirm on hardware |
-| Over-temperature | Any CRC-valid reading at or above the hard limit | TODO °C. Confirm on hardware |
+| `chamber/m{N}/temps` | module → broker | `{"sensors":[{"rom":"28aabbccddeeff00","c":23.45}],"ts":12}` |
+| `chamber/m{N}/status` | module → broker, retained | `{"state":"ON","duty":0.35,"pwm":0.35,"fan_in":false,"fan_out":true,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":12,"rssi":-55,"fw":"0.1.0","limits_clamped":false}` |
+| `chamber/m{N}/fault` | module → broker | `{"code":"OVERTEMP","value":61.2,"ts":12}` |
+| `chamber/m{N}/cmd/heater` | broker → module | `{"duty":0.35}` |
+| `chamber/m{N}/cmd/fan_in` | broker → module | `{"on":true}` |
+| `chamber/m{N}/cmd/fan_out` | broker → module | `{"on":true}` |
+| `chamber/m{N}/cmd/spare` | broker → module | `{"on":false}` |
+| `chamber/m{N}/cmd/heartbeat` and `chamber/all/cmd/heartbeat` | broker → module | `{}` |
+| `chamber/m{N}/cmd/limits` | broker → module | Any subset of `hard_temp_max_c`, `max_duty`, `max_heater_on_ms`, `heartbeat_timeout_ms`, `sensor_loss_timeout_ms`. Looser than the compiled ceiling is clamped. |
+| `chamber/m{N}/cmd/reset_fault` | broker → module | `{}` |
+| `chamber/m{N}/cmd/stop` and `chamber/all/cmd/stop` | broker → module | `{}` |
+| `chamber/m{N}/ota` and `chamber/m{N}/cmd/ota` | both ways | Unchanged OTA progress and image command. |
 
-The numeric cutoffs in `board_config.h` belong to the current single-loop
-firmware. This design leaves its own limits as the placeholders above.
+`state` is `OFF`, `ON`, or `FAULT`. `duty` and `pwm` are the same fraction.
+`rom` is sixteen lowercase hex digits. `faults` lists active conditions:
+`OVERTEMP` (latched), `HEARTBEAT`, `SENSOR_LOSS`, `ON_TIME`.
 
-The MQTT task only forwards heartbeats and link-down. The control task is
-what decides the age, so a stalled MQTT task still trips the timeout: no
-further heartbeat arrives, and the bounded queue wait lets the age expire.
+`cmd/purge` is not an ESP32 command. Purge, settle, and the other session
+steps are Pi sequences that send `fan_in`, `fan_out`, and `heater`.
 
-## MQTT topics (proposed)
+## TODO
 
-The locked schema is unchanged:
-[`PROJECT_SEED.md`](../../../PROJECT_SEED.md) §7,
-[`docs/07-mqtt-schema.md`](../../../docs/07-mqtt-schema.md),
-[`topics.py`](../../../orchestrator/src/orchestrator/topics.py),
-and `src/mqtt_client.cpp`. Module ids are `m1`…`m5`. Commands are QoS 1,
-telemetry is QoS 0. Node-RED subscribes to `chamber/+/temps` and
-`chamber/+/status`
-([`chamber-temps-sqlite-dashboard.json`](../../../deploy/raspberry-pi/nodered/flows/chamber-temps-sqlite-dashboard.json)).
-
-The table is a **proposal** for this module. It is not in §7. Publishing it
-means updating §7, `topics.py`, and `mqtt_client.cpp` together. Every name
-keeps `chamber/m{N}/`, so each of the five modules has its own subtree and
-the dashboard wildcards still match.
-
-| Topic | Direction | QoS | Payload (proposed) | Role |
-|---|---|---|---|---|
-| `chamber/m{N}/temp/<rom>` | module → broker | 0 | `{"c":23.45}` | One DS18B20 after a CRC match. `<rom>` is sixteen lowercase hex digits, the eight ROM bytes with no separators. The bench sketch prints the same bytes with colons. |
-| `chamber/m{N}/temps` | module → broker | 0 | `{"sensors":[{"rom":"28xxxxxxxxxxxx","c":23.45}],"ts":1718000000}` | Aggregate so `chamber/+/temps` still receives a message. The locked `ctrl` and `array` fields belong to the two-bus map in §4.5. This board has one bus on GPIO4. Which ROM is the control sensor is TODO, so this payload has no `ctrl` field. |
-| `chamber/m{N}/status` | module → broker, retained | 0 | `{"state":"OFF","duty":0.0,"pwm":0.0,"fan_in":false,"fan_out":false,"fan":false}` | `state` is `OFF`, `ARMING`, `ON`, or `FAULT`. `duty` and `pwm` are the same fraction from 0.0 to 1.0, so the existing status consumer still sees `pwm`. `fan` is true when either fan relay is on. |
-| `chamber/m{N}/cmd/heater` | broker → module | 1 | `{"duty":0.35}` | Open-loop duty, fraction 0.0 to 1.0. `0` is heater-off. Above 0 is heater-on, or a LEDC update when the state is already ON. |
-| `chamber/m{N}/cmd/fan_in` | broker → module | 1 | `{"on":true}` | Relay 2. Same `on` field as the locked `cmd/fan`. |
-| `chamber/m{N}/cmd/fan_out` | broker → module | 1 | `{"on":true}` | Relay 3. |
-| `chamber/m{N}/cmd/heartbeat` | broker → module | 1, not retained | `{}` | Any payload is a beat. Left unretained so a reconnect cannot look like a fresh beat. |
-| `chamber/m{N}/cmd/stop` | broker → module | 1 | `{}` | Already in §7. Forwarded as heater-off. |
-| `chamber/all/cmd/stop` | broker → module | 1 | `{}` | Already in §7. Forwarded as heater-off. |
-
-`chamber/m{N}/cmd/setpoint` (`target_c` or `pwm_pct`) stays the locked
-command for the single-loop firmware. PID, purge, and `cmd/config` stay in
-[`docs/05-firmware-architecture.md`](../../../docs/05-firmware-architecture.md).
-PROJECT_SEED §5 also turns the fans on when it enters SAFE_OFF; that fan
-transition is outside the heater state diagram here. Fan relays move on
-`fan_in` and `fan_out`.
-
-## Confirm on hardware
-
-- Relay operate time: how long ARMING holds PWM at 0 after relay 4 closes.
-- Current-fall dwell: how long PWM stays 0 before relay 4 may open.
-- Heartbeat and MQTT-loss timeout.
-- Sensor dropout / CRC-failure predicate, and its threshold.
-- Over-temperature hard limit (°C).
-- PWM ramp shape and duration.
-- LEDC frequency and duty resolution for GPIO23 on this board.
-- Which ROM, if any, is the heater control sensor on the single GPIO4 bus.
+- Who switches the fog machine.
+- Whether the OCC camera and test software sync with Pi sessions.
+- Numeric values for every safety limit. The numbers in `board_config.h` are placeholders.
+- Whether the series thermal fuse stays in the design.
+- Relay operate time and current-fall dwell before relay 4 changes. Not implemented.
+- Which continuous-on cut, if any, should latch instead of starting a new interval after the heater is off.

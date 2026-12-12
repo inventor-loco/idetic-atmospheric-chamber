@@ -1,427 +1,427 @@
 [
-  {
-    "id": "tab_chamber",
-    "type": "tab",
-    "label": "Camara IDeTIC SQLite",
-    "disabled": false,
-    "info": "Complemento al Bloque II (CURSO-IOT): suscribe chamber/+/temps y chamber/+/status, guarda cada lectura en SQLite (mismo esquema que deploy/raspberry-pi/logger/mqtt_sqlite_logger.py, WAL) y muestra las 25 filas mas recientes en FlowFuse Dashboard (/dashboard/laboratorio). Panel de consulta, sin autoridad de mando."
-  },
-  {
-    "id": "broker_local",
-    "type": "mqtt-broker",
-    "name": "Mosquitto local",
-    "broker": "127.0.0.1",
-    "port": "1883",
-    "tls": "",
-    "clientid": "nodered-chamber",
-    "autoConnect": true,
-    "usetls": false,
-    "protocolVersion": "4",
-    "keepalive": "60",
-    "cleansession": true,
-    "autoUnsubscribe": true,
-    "birthTopic": "",
-    "closeTopic": "",
-    "willTopic": "",
-    "credentials": {}
-  },
-  {
-    "id": "db_chamber",
-    "type": "sqlitedb",
-    "db": "/home/iotlab/chamber_samples.db",
-    "mode": "RWC"
-  },
-  {
-    "id": "ui_base_ff",
-    "type": "ui-base",
-    "name": "FlowFuse Dashboard",
-    "path": "/dashboard",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control",
-      "ui-chart"
-    ],
-    "showPathInSidebar": false,
-    "showPageTitle": true,
-    "navigationStyle": "default",
-    "titleBarStyle": "default"
-  },
-  {
-    "id": "ui_theme_ff",
-    "type": "ui-theme",
-    "name": "Default Theme",
-    "colors": {
-      "surface": "#ffffff",
-      "primary": "#2f5d46",
-      "bgPage": "#eeeeee",
-      "groupBg": "#ffffff",
-      "groupOutline": "#cccccc"
+    {
+        "id": "tab_chamber",
+        "type": "tab",
+        "label": "Camara IDeTIC SQLite",
+        "disabled": false,
+        "info": "Complemento al Bloque II (CURSO-IOT): suscribe chamber/+/temps y chamber/+/status, guarda cada lectura en SQLite (mismo esquema que deploy/raspberry-pi/logger/mqtt_sqlite_logger.py, WAL) y muestra las 25 filas mas recientes en FlowFuse Dashboard (/dashboard/laboratorio). Panel de consulta, sin autoridad de mando."
     },
-    "sizes": {
-      "pagePadding": "12px",
-      "groupGap": "12px",
-      "groupBorderRadius": "4px",
-      "widgetGap": "12px"
+    {
+        "id": "broker_local",
+        "type": "mqtt-broker",
+        "name": "Mosquitto local",
+        "broker": "127.0.0.1",
+        "port": "1883",
+        "tls": "",
+        "clientid": "nodered-chamber",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "closeTopic": "",
+        "willTopic": "",
+        "credentials": {}
+    },
+    {
+        "id": "db_chamber",
+        "type": "sqlitedb",
+        "db": "/home/iotlab/chamber_samples.db",
+        "mode": "RWC"
+    },
+    {
+        "id": "ui_base_ff",
+        "type": "ui-base",
+        "name": "FlowFuse Dashboard",
+        "path": "/dashboard",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control",
+            "ui-chart"
+        ],
+        "showPathInSidebar": false,
+        "showPageTitle": true,
+        "navigationStyle": "default",
+        "titleBarStyle": "default"
+    },
+    {
+        "id": "ui_theme_ff",
+        "type": "ui-theme",
+        "name": "Default Theme",
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#2f5d46",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "ui_page_lab",
+        "type": "ui-page",
+        "name": "Laboratorio",
+        "ui": "ui_base_ff",
+        "path": "/laboratorio",
+        "icon": "table",
+        "layout": "notebook",
+        "theme": "ui_theme_ff",
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "ui_group_latest",
+        "type": "ui-group",
+        "name": "Ultimas 25 muestras",
+        "page": "ui_page_lab",
+        "width": "12",
+        "height": "1",
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "inj_create",
+        "type": "inject",
+        "z": "tab_chamber",
+        "name": "Crear tablas",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "fn_create"
+            ]
+        ]
+    },
+    {
+        "id": "fn_create",
+        "type": "function",
+        "z": "tab_chamber",
+        "name": "SQL CREATE TABLE",
+        "func": "const stmts = [\"PRAGMA journal_mode=WAL\", \"CREATE TABLE IF NOT EXISTS samples (\\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc   TEXT    NOT NULL,\\n    recv_ts_unix  REAL    NOT NULL,\\n    module_id     TEXT    NOT NULL,\\n    topic         TEXT    NOT NULL,\\n    sample_index  INTEGER NOT NULL,\\n    role          TEXT    NOT NULL,\\n    value         REAL,\\n    adc           INTEGER,\\n    volt          REAL,\\n    device_ts     INTEGER,\\n    unix_ts       INTEGER,\\n    unix_ts_ms    INTEGER,\\n    ntp_ok        INTEGER,\\n    unit          TEXT,\\n    raw_payload   TEXT    NOT NULL\\n)\", \"CREATE INDEX IF NOT EXISTS idx_samples_module_recv ON samples (module_id, recv_ts_unix)\", \"CREATE TABLE IF NOT EXISTS status (\\n    id           INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc  TEXT    NOT NULL,\\n    recv_ts_unix REAL    NOT NULL,\\n    module_id    TEXT    NOT NULL,\\n    state        TEXT,\\n    pwm          REAL,\\n    fan_in       INTEGER,\\n    fan_out      INTEGER,\\n    uptime_s     INTEGER,\\n    rssi         INTEGER,\\n    fw           TEXT,\\n    raw_payload  TEXT    NOT NULL\\n)\"];\nconst msgs = stmts.map((sql) => ({ topic: sql, payload: null }));\nreturn [msgs];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 80,
+        "wires": [
+            [
+                "sql_write"
+            ]
+        ]
+    },
+    {
+        "id": "sql_write",
+        "type": "sqlite",
+        "z": "tab_chamber",
+        "mydb": "db_chamber",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "escribir SQLite",
+        "x": 620,
+        "y": 180,
+        "wires": [
+            [
+                "dbg_write"
+            ]
+        ]
+    },
+    {
+        "id": "dbg_write",
+        "type": "debug",
+        "z": "tab_chamber",
+        "name": "escrituras",
+        "active": true,
+        "tosidebar": true,
+        "complete": "true",
+        "targetType": "full",
+        "x": 820,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "mqtt_temps",
+        "type": "mqtt in",
+        "z": "tab_chamber",
+        "name": "temps",
+        "topic": "chamber/+/temps",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "broker_local",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 180,
+        "wires": [
+            [
+                "json_temps"
+            ]
+        ]
+    },
+    {
+        "id": "json_temps",
+        "type": "json",
+        "z": "tab_chamber",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 330,
+        "y": 180,
+        "wires": [
+            [
+                "fn_temps"
+            ]
+        ]
+    },
+    {
+        "id": "fn_temps",
+        "type": "function",
+        "z": "tab_chamber",
+        "name": "Filas por ROM",
+        "func": "const topic = msg.topic || \"\";\nconst parts = topic.split(\"/\");\nconst moduleId = (parts.length >= 2) ? parts[1] : \"unknown\";\nconst raw = (typeof msg.payload === \"string\") ? msg.payload : JSON.stringify(msg.payload);\nlet p = msg.payload;\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (e) { node.warn(\"JSON invalido en \" + topic); return null; }\n}\nif (!p || typeof p !== \"object\") { return null; }\n\nconst recv = new Date();\nconst recv_ts_utc = recv.toISOString();\nconst recv_ts_unix = recv.getTime() / 1000;\nconst device_ts = (p.ts == null) ? null : Number(p.ts);\nconst unix_ts = (p.unix_ts == null) ? null : Number(p.unix_ts);\nconst unix_ts_ms = (p.unix_ts_ms == null) ? null : Number(p.unix_ts_ms);\nconst ntp_ok = (p.ntp_ok === undefined) ? null : (p.ntp_ok ? 1 : 0);\nconst unit = (p.unit == null) ? null : String(p.unit);\nconst array = Array.isArray(p.array) ? p.array : [];\nconst adc = Array.isArray(p.adc) ? p.adc : [];\nconst volt = Array.isArray(p.volt) ? p.volt : [];\n\nconst INSERT = \"INSERT INTO samples (recv_ts_utc, recv_ts_unix, module_id, topic, sample_index, role, value, adc, volt, device_ts, unix_ts, unix_ts_ms, ntp_ok, unit, raw_payload) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)\";\n\nfunction pack(index, role, value) {\n    const adc_i = (index >= 0 && index < adc.length) ? Number(adc[index]) : null;\n    let volt_i = (index >= 0 && index < volt.length) ? Number(volt[index]) : null;\n    if (volt_i == null && role === \"array\" && unit === \"V\" && value != null) volt_i = Number(value);\n    return {\n        topic: INSERT,\n        payload: [\n            recv_ts_utc,\n            recv_ts_unix,\n            moduleId,\n            topic,\n            index,\n            role,\n            (value == null) ? null : Number(value),\n            adc_i,\n            volt_i,\n            device_ts,\n            unix_ts,\n            unix_ts_ms,\n            ntp_ok,\n            unit,\n            raw\n        ]\n    };\n}\n\nconst msgs = [];\nif (Array.isArray(p.sensors)) {\n    p.sensors.forEach(function (item, i) {\n        if (!item) return;\n        msgs.push(pack(i, String(item.rom || \"rom\"), item.c));\n    });\n} else {\n    msgs.push(pack(-1, \"ctrl\", p.ctrl));\n    for (let i = 0; i < array.length; i++) msgs.push(pack(i, \"array\", array[i]));\n}\nreturn [msgs];\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 490,
+        "y": 180,
+        "wires": [
+            [
+                "sql_write"
+            ]
+        ]
+    },
+    {
+        "id": "mqtt_status",
+        "type": "mqtt in",
+        "z": "tab_chamber",
+        "name": "status",
+        "topic": "chamber/+/status",
+        "qos": "0",
+        "datatype": "auto-detect",
+        "broker": "broker_local",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 280,
+        "wires": [
+            [
+                "json_status"
+            ]
+        ]
+    },
+    {
+        "id": "json_status",
+        "type": "json",
+        "z": "tab_chamber",
+        "name": "",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 330,
+        "y": 280,
+        "wires": [
+            [
+                "fn_status"
+            ]
+        ]
+    },
+    {
+        "id": "fn_status",
+        "type": "function",
+        "z": "tab_chamber",
+        "name": "Fila status",
+        "func": "const topic = msg.topic || \"\";\nconst parts = topic.split(\"/\");\nconst moduleId = (parts.length >= 2) ? parts[1] : \"unknown\";\nconst raw = (typeof msg.payload === \"string\") ? msg.payload : JSON.stringify(msg.payload);\nlet p = msg.payload;\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (e) { node.warn(\"JSON invalido en \" + topic); return null; }\n}\nif (!p || typeof p !== \"object\") { return null; }\n\nconst recv = new Date();\nfunction flag(v) {\n    if (v === true) return 1;\n    if (v === false) return 0;\n    return null;\n}\nconst fanIn = flag(p.fan_in);\nconst fanOut = flag(p.fan_out);\n\nconst INSERT = \"INSERT INTO status (recv_ts_utc, recv_ts_unix, module_id, state, pwm, fan_in, fan_out, uptime_s, rssi, fw, raw_payload) VALUES (?,?,?,?,?,?,?,?,?,?,?)\";\nmsg.topic = INSERT;\nmsg.payload = [\n    recv.toISOString(),\n    recv.getTime() / 1000,\n    moduleId,\n    (p.state == null) ? null : String(p.state),\n    (p.pwm == null) ? null : Number(p.pwm),\n    fanIn,\n    fanOut,\n    (p.uptime_s == null) ? null : Number(p.uptime_s),\n    (p.rssi == null) ? null : Number(p.rssi),\n    (p.fw == null) ? null : String(p.fw),\n    raw\n];\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 490,
+        "y": 280,
+        "wires": [
+            [
+                "sql_write"
+            ]
+        ]
+    },
+    {
+        "id": "inj_query",
+        "type": "inject",
+        "z": "tab_chamber",
+        "name": "Consultar ahora",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 400,
+        "wires": [
+            [
+                "fn_query"
+            ]
+        ]
+    },
+    {
+        "id": "inj_query_5s",
+        "type": "inject",
+        "z": "tab_chamber",
+        "name": "Cada 5 s",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "5",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 460,
+        "wires": [
+            [
+                "fn_query"
+            ]
+        ]
+    },
+    {
+        "id": "fn_query",
+        "type": "function",
+        "z": "tab_chamber",
+        "name": "SQL ultimas 25",
+        "func": "msg.topic = \"SELECT id, recv_ts_utc, module_id, role, sample_index, value, adc, volt, unit, device_ts, unix_ts, (recv_ts_unix * 1000) AS recv_ts_unix_ms FROM samples ORDER BY id DESC LIMIT 25\";\nmsg.payload = [];\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 430,
+        "wires": [
+            [
+                "sql_read"
+            ]
+        ]
+    },
+    {
+        "id": "sql_read",
+        "type": "sqlite",
+        "z": "tab_chamber",
+        "mydb": "db_chamber",
+        "sqlquery": "msg.topic",
+        "sql": "",
+        "name": "leer SQLite",
+        "x": 560,
+        "y": 430,
+        "wires": [
+            [
+                "ui_table_25",
+                "dbg_read"
+            ]
+        ]
+    },
+    {
+        "id": "ui_table_25",
+        "type": "ui-table",
+        "z": "tab_chamber",
+        "group": "ui_group_latest",
+        "name": "ultimas 25",
+        "label": "Ultimas 25 muestras",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "maxrows": 25,
+        "passthru": false,
+        "autocols": true,
+        "showSearch": true,
+        "selectionType": "none",
+        "columns": [],
+        "x": 790,
+        "y": 400,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "dbg_read",
+        "type": "debug",
+        "z": "tab_chamber",
+        "name": "consulta",
+        "active": false,
+        "tosidebar": true,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 760,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "comment_path",
+        "type": "comment",
+        "z": "tab_chamber",
+        "name": "Ruta SQLite: /home/iotlab/chamber_samples.db. MQTT: rellene nodered_lectura si ya no hay acceso anonimo. Panel: /dashboard/laboratorio (consulta, sin mando).",
+        "info": "Alineado con Guia_Bloque_II.pdf (Figura 1 y secciones 4 a 6).\nBase: /home/iotlab/chamber_samples.db (cuenta de servicio iotlab).\nPulse Crear tablas una vez tras el Deploy, antes de las escrituras (criterio P6).\nEn el broker, deje vacias las credenciales solo en la prueba anonima de banco aislado. En el aula o al endurecer Mosquitto 2, use el usuario nodered_lectura.\nEl panel es de consulta (P7): este flujo no publica en chamber/+/cmd ni en chamber/all/cmd.",
+        "x": 430,
+        "y": 40,
+        "wires": []
     }
-  },
-  {
-    "id": "ui_page_lab",
-    "type": "ui-page",
-    "name": "Laboratorio",
-    "ui": "ui_base_ff",
-    "path": "/laboratorio",
-    "icon": "table",
-    "layout": "notebook",
-    "theme": "ui_theme_ff",
-    "order": 1,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "ui_group_latest",
-    "type": "ui-group",
-    "name": "Ultimas 25 muestras",
-    "page": "ui_page_lab",
-    "width": "12",
-    "height": "1",
-    "order": 1,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "inj_create",
-    "type": "inject",
-    "z": "tab_chamber",
-    "name": "Crear tablas",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "",
-    "payloadType": "date",
-    "x": 140,
-    "y": 80,
-    "wires": [
-      [
-        "fn_create"
-      ]
-    ]
-  },
-  {
-    "id": "fn_create",
-    "type": "function",
-    "z": "tab_chamber",
-    "name": "SQL CREATE TABLE",
-    "func": "const stmts = [\"PRAGMA journal_mode=WAL\", \"CREATE TABLE IF NOT EXISTS samples (\\n    id            INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc   TEXT    NOT NULL,\\n    recv_ts_unix  REAL    NOT NULL,\\n    module_id     TEXT    NOT NULL,\\n    topic         TEXT    NOT NULL,\\n    sample_index  INTEGER NOT NULL,\\n    role          TEXT    NOT NULL,\\n    value         REAL,\\n    adc           INTEGER,\\n    volt          REAL,\\n    device_ts     INTEGER,\\n    unix_ts       INTEGER,\\n    unix_ts_ms    INTEGER,\\n    ntp_ok        INTEGER,\\n    unit          TEXT,\\n    raw_payload   TEXT    NOT NULL\\n)\", \"CREATE INDEX IF NOT EXISTS idx_samples_module_recv ON samples (module_id, recv_ts_unix)\", \"CREATE TABLE IF NOT EXISTS status (\\n    id           INTEGER PRIMARY KEY AUTOINCREMENT,\\n    recv_ts_utc  TEXT    NOT NULL,\\n    recv_ts_unix REAL    NOT NULL,\\n    module_id    TEXT    NOT NULL,\\n    state        TEXT,\\n    pwm          REAL,\\n    fan_in       INTEGER,\\n    fan_out      INTEGER,\\n    uptime_s     INTEGER,\\n    rssi         INTEGER,\\n    fw           TEXT,\\n    raw_payload  TEXT    NOT NULL\\n)\"];\nconst msgs = stmts.map((sql) => ({ topic: sql, payload: null }));\nreturn [msgs];\n",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 80,
-    "wires": [
-      [
-        "sql_write"
-      ]
-    ]
-  },
-  {
-    "id": "sql_write",
-    "type": "sqlite",
-    "z": "tab_chamber",
-    "mydb": "db_chamber",
-    "sqlquery": "msg.topic",
-    "sql": "",
-    "name": "escribir SQLite",
-    "x": 620,
-    "y": 180,
-    "wires": [
-      [
-        "dbg_write"
-      ]
-    ]
-  },
-  {
-    "id": "dbg_write",
-    "type": "debug",
-    "z": "tab_chamber",
-    "name": "escrituras",
-    "active": true,
-    "tosidebar": true,
-    "complete": "true",
-    "targetType": "full",
-    "x": 820,
-    "y": 180,
-    "wires": []
-  },
-  {
-    "id": "mqtt_temps",
-    "type": "mqtt in",
-    "z": "tab_chamber",
-    "name": "temps",
-    "topic": "chamber/+/temps",
-    "qos": "0",
-    "datatype": "auto-detect",
-    "broker": "broker_local",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 180,
-    "wires": [
-      [
-        "json_temps"
-      ]
-    ]
-  },
-  {
-    "id": "json_temps",
-    "type": "json",
-    "z": "tab_chamber",
-    "name": "",
-    "property": "payload",
-    "action": "",
-    "pretty": false,
-    "x": 330,
-    "y": 180,
-    "wires": [
-      [
-        "fn_temps"
-      ]
-    ]
-  },
-  {
-    "id": "fn_temps",
-    "type": "function",
-    "z": "tab_chamber",
-    "name": "Filas ctrl + array[5]",
-    "func": "const topic = msg.topic || \"\";\nconst parts = topic.split(\"/\");\nconst moduleId = (parts.length >= 2) ? parts[1] : \"unknown\";\nconst raw = (typeof msg.payload === \"string\") ? msg.payload : JSON.stringify(msg.payload);\nlet p = msg.payload;\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (e) { node.warn(\"JSON invalido en \" + topic); return null; }\n}\nif (!p || typeof p !== \"object\") { return null; }\n\nconst recv = new Date();\nconst recv_ts_utc = recv.toISOString();\nconst recv_ts_unix = recv.getTime() / 1000;\nconst device_ts = (p.ts == null) ? null : Number(p.ts);\nconst unix_ts = (p.unix_ts == null) ? null : Number(p.unix_ts);\nconst unix_ts_ms = (p.unix_ts_ms == null) ? null : Number(p.unix_ts_ms);\nconst ntp_ok = (p.ntp_ok === undefined) ? null : (p.ntp_ok ? 1 : 0);\nconst unit = (p.unit == null) ? null : String(p.unit);\nconst array = Array.isArray(p.array) ? p.array : [];\nconst adc = Array.isArray(p.adc) ? p.adc : [];\nconst volt = Array.isArray(p.volt) ? p.volt : [];\n\nconst INSERT = \"INSERT INTO samples (recv_ts_utc, recv_ts_unix, module_id, topic, sample_index, role, value, adc, volt, device_ts, unix_ts, unix_ts_ms, ntp_ok, unit, raw_payload) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)\";\n\nfunction pack(index, role, value) {\n    const adc_i = (index >= 0 && index < adc.length) ? Number(adc[index]) : null;\n    let volt_i = (index >= 0 && index < volt.length) ? Number(volt[index]) : null;\n    if (volt_i == null && role === \"array\" && unit === \"V\" && value != null) volt_i = Number(value);\n    return {\n        topic: INSERT,\n        payload: [\n            recv_ts_utc,\n            recv_ts_unix,\n            moduleId,\n            topic,\n            index,\n            role,\n            (value == null) ? null : Number(value),\n            adc_i,\n            volt_i,\n            device_ts,\n            unix_ts,\n            unix_ts_ms,\n            ntp_ok,\n            unit,\n            raw\n        ]\n    };\n}\n\nconst msgs = [pack(-1, \"ctrl\", p.ctrl)];\nfor (let i = 0; i < array.length; i++) {\n    msgs.push(pack(i, \"array\", array[i]));\n}\nreturn [msgs];\n",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 490,
-    "y": 180,
-    "wires": [
-      [
-        "sql_write"
-      ]
-    ]
-  },
-  {
-    "id": "mqtt_status",
-    "type": "mqtt in",
-    "z": "tab_chamber",
-    "name": "status",
-    "topic": "chamber/+/status",
-    "qos": "0",
-    "datatype": "auto-detect",
-    "broker": "broker_local",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 280,
-    "wires": [
-      [
-        "json_status"
-      ]
-    ]
-  },
-  {
-    "id": "json_status",
-    "type": "json",
-    "z": "tab_chamber",
-    "name": "",
-    "property": "payload",
-    "action": "",
-    "pretty": false,
-    "x": 330,
-    "y": 280,
-    "wires": [
-      [
-        "fn_status"
-      ]
-    ]
-  },
-  {
-    "id": "fn_status",
-    "type": "function",
-    "z": "tab_chamber",
-    "name": "Fila status",
-    "func": "const topic = msg.topic || \"\";\nconst parts = topic.split(\"/\");\nconst moduleId = (parts.length >= 2) ? parts[1] : \"unknown\";\nconst raw = (typeof msg.payload === \"string\") ? msg.payload : JSON.stringify(msg.payload);\nlet p = msg.payload;\nif (typeof p === \"string\") {\n    try { p = JSON.parse(p); } catch (e) { node.warn(\"JSON invalido en \" + topic); return null; }\n}\nif (!p || typeof p !== \"object\") { return null; }\n\nconst recv = new Date();\nfunction flag(v) {\n    if (v === true) return 1;\n    if (v === false) return 0;\n    return null;\n}\nconst fanIn = flag(p.fan_in);\nconst fanOut = flag(p.fan_out);\n\nconst INSERT = \"INSERT INTO status (recv_ts_utc, recv_ts_unix, module_id, state, pwm, fan_in, fan_out, uptime_s, rssi, fw, raw_payload) VALUES (?,?,?,?,?,?,?,?,?,?,?)\";\nmsg.topic = INSERT;\nmsg.payload = [\n    recv.toISOString(),\n    recv.getTime() / 1000,\n    moduleId,\n    (p.state == null) ? null : String(p.state),\n    (p.pwm == null) ? null : Number(p.pwm),\n    fanIn,\n    fanOut,\n    (p.uptime_s == null) ? null : Number(p.uptime_s),\n    (p.rssi == null) ? null : Number(p.rssi),\n    (p.fw == null) ? null : String(p.fw),\n    raw\n];\nreturn msg;\n",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 490,
-    "y": 280,
-    "wires": [
-      [
-        "sql_write"
-      ]
-    ]
-  },
-  {
-    "id": "inj_query",
-    "type": "inject",
-    "z": "tab_chamber",
-    "name": "Consultar ahora",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": false,
-    "onceDelay": 0.1,
-    "topic": "",
-    "payload": "",
-    "payloadType": "date",
-    "x": 150,
-    "y": 400,
-    "wires": [
-      [
-        "fn_query"
-      ]
-    ]
-  },
-  {
-    "id": "inj_query_5s",
-    "type": "inject",
-    "z": "tab_chamber",
-    "name": "Cada 5 s",
-    "props": [
-      {
-        "p": "payload"
-      },
-      {
-        "p": "topic",
-        "vt": "str"
-      }
-    ],
-    "repeat": "5",
-    "crontab": "",
-    "once": true,
-    "onceDelay": "2",
-    "topic": "",
-    "payload": "",
-    "payloadType": "date",
-    "x": 140,
-    "y": 460,
-    "wires": [
-      [
-        "fn_query"
-      ]
-    ]
-  },
-  {
-    "id": "fn_query",
-    "type": "function",
-    "z": "tab_chamber",
-    "name": "SQL ultimas 25",
-    "func": "msg.topic = \"SELECT id, recv_ts_utc, module_id, role, sample_index, value, adc, volt, unit, device_ts, unix_ts, (recv_ts_unix * 1000) AS recv_ts_unix_ms FROM samples ORDER BY id DESC LIMIT 25\";\nmsg.payload = [];\nreturn msg;\n",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 430,
-    "wires": [
-      [
-        "sql_read"
-      ]
-    ]
-  },
-  {
-    "id": "sql_read",
-    "type": "sqlite",
-    "z": "tab_chamber",
-    "mydb": "db_chamber",
-    "sqlquery": "msg.topic",
-    "sql": "",
-    "name": "leer SQLite",
-    "x": 560,
-    "y": 430,
-    "wires": [
-      [
-        "ui_table_25",
-        "dbg_read"
-      ]
-    ]
-  },
-  {
-    "id": "ui_table_25",
-    "type": "ui-table",
-    "z": "tab_chamber",
-    "group": "ui_group_latest",
-    "name": "ultimas 25",
-    "label": "Ultimas 25 muestras",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "maxrows": 25,
-    "passthru": false,
-    "autocols": true,
-    "showSearch": true,
-    "selectionType": "none",
-    "columns": [],
-    "x": 790,
-    "y": 400,
-    "wires": [
-      []
-    ]
-  },
-  {
-    "id": "dbg_read",
-    "type": "debug",
-    "z": "tab_chamber",
-    "name": "consulta",
-    "active": false,
-    "tosidebar": true,
-    "complete": "payload",
-    "targetType": "msg",
-    "x": 760,
-    "y": 460,
-    "wires": []
-  },
-  {
-    "id": "comment_path",
-    "type": "comment",
-    "z": "tab_chamber",
-    "name": "Ruta SQLite: /home/iotlab/chamber_samples.db. MQTT: rellene nodered_lectura si ya no hay acceso anonimo. Panel: /dashboard/laboratorio (consulta, sin mando).",
-    "info": "Alineado con Guia_Bloque_II.pdf (Figura 1 y secciones 4 a 6).\nBase: /home/iotlab/chamber_samples.db (cuenta de servicio iotlab).\nPulse Crear tablas una vez tras el Deploy, antes de las escrituras (criterio P6).\nEn el broker, deje vacias las credenciales solo en la prueba anonima de banco aislado. En el aula o al endurecer Mosquitto 2, use el usuario nodered_lectura.\nEl panel es de consulta (P7): este flujo no publica en chamber/+/cmd ni en chamber/all/cmd.",
-    "x": 430,
-    "y": 40,
-    "wires": []
-  }
 ]

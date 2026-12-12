@@ -14,13 +14,12 @@ import aiomqtt
 from . import topics
 from .config import BrokerConfig
 from .models import (
-    ConfigCmd,
     FanCmd,
     Fault,
+    HeaterCmd,
+    LimitsCmd,
     OtaCmd,
     OtaStatus,
-    PurgeCmd,
-    Setpoint,
     Status,
     Temps,
 )
@@ -77,9 +76,8 @@ class MqttBridge:
             raise RuntimeError("bridge not connected")
         await self._client.publish(topic, json.dumps(payload), qos=topics.QOS_COMMAND)
 
-    async def set_setpoint(self, module_id: str, sp: Setpoint) -> None:
-        await self._publish(topics.cmd_setpoint(module_id),
-                            sp.model_dump(exclude_none=True))
+    async def set_heater(self, module_id: str, cmd: HeaterCmd) -> None:
+        await self._publish(topics.cmd_heater(module_id), cmd.model_dump())
 
     async def set_fan_in(self, module_id: str, cmd: FanCmd) -> None:
         await self._publish(topics.cmd_fan_in(module_id), cmd.model_dump())
@@ -87,11 +85,17 @@ class MqttBridge:
     async def set_fan_out(self, module_id: str, cmd: FanCmd) -> None:
         await self._publish(topics.cmd_fan_out(module_id), cmd.model_dump())
 
-    async def purge(self, module_id: str, cmd: PurgeCmd) -> None:
-        await self._publish(topics.cmd_purge(module_id), cmd.model_dump())
+    async def set_spare(self, module_id: str, cmd: FanCmd) -> None:
+        await self._publish(topics.cmd_spare(module_id), cmd.model_dump())
 
-    async def configure(self, module_id: str, cmd: ConfigCmd) -> None:
-        await self._publish(topics.cmd_config(module_id), cmd.model_dump())
+    async def heartbeat(self, module_id: str) -> None:
+        await self._publish(topics.cmd_heartbeat(module_id), {})
+
+    async def set_limits(self, module_id: str, cmd: LimitsCmd) -> None:
+        await self._publish(topics.cmd_limits(module_id), cmd.model_dump(exclude_none=True))
+
+    async def reset_fault(self, module_id: str) -> None:
+        await self._publish(topics.cmd_reset_fault(module_id), {})
 
     async def stop(self, module_id: str) -> None:
         await self._publish(topics.cmd_stop(module_id), {})
