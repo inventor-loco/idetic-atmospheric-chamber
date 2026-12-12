@@ -99,6 +99,9 @@ pio run -e esp32dev_38p --target upload
 Pin map, PWM, and safety constants live in
 [`include/board_config.h`](firmware/esp32-module/include/board_config.h).
 Architecture: [`docs/05-firmware-architecture.md`](docs/05-firmware-architecture.md).
+Planned concurrent tasks, heater sequencing, and failsafes for the built
+heater-driver board:
+[`firmware/esp32-module/docs/ARCHITECTURE.md`](firmware/esp32-module/docs/ARCHITECTURE.md).
 
 ### Orchestrator (Raspberry Pi 5)
 `orchestrator/` is a Python 3.11+ package. It subscribes to all chamber

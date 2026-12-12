@@ -31,6 +31,9 @@ documents still assign heater PWM to GPIO 25 and were left unchanged:
 - [`docs/03-electrical-design.md`](../../docs/03-electrical-design.md), which
   points at those two
 
+Planned firmware for this pin map (tasks, heater sequencing, failsafes):
+[`firmware/esp32-module/docs/ARCHITECTURE.md`](../../firmware/esp32-module/docs/ARCHITECTURE.md).
+
 ## Contents
 
 - [Block diagram](#block-diagram)
