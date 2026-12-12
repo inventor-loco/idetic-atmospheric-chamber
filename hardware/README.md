@@ -6,3 +6,7 @@ Mechanical and PCB design assets.
 - [`cad/`](cad/) — FreeCAD / STEP models of the chamber, NiChrome standoff frame,
   sensor array mount, electronics bay.
 - [`bom/`](bom/) — exported BOM CSVs (source of truth is `PROJECT_SEED.md` §3).
+- [`heater-driver-pcb/`](heater-driver-pcb/) — Path B heater-driver board
+  (ESP32 DevKit V1, MCP1407, off-board IRFZ44), built 10–12 Dec 2026: drawing,
+  copper-fill tools, v3 CAD, fabrication photos, and the bench-test sketch.
+  Heater PWM on that board is GPIO23.
