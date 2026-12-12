@@ -11,7 +11,7 @@ A **5-module atmospheric turbulence chamber** for Free-Space Optical (FSO), Visi
 - **Geometry.** 5 modules × 1 m each, total 5 m optical path. Cross-section 50 × 50 cm. Walls in PMMA.
 - **Turbulence generation.** Each module has a hot NiChrome wire serpentined across the bottom on ceramic standoffs. Heater PWM is GPIO 23 (LEDC) into an MCP1407 gate driver and an IRFZ44 low-side MOSFET on the 24 V rail, creating thermal convection and refractive-index fluctuations.
 - **Turbulence characterization.** Each module has a vertical array of 5 DS18B20 sensors on the side wall to estimate Cn² from the temperature structure function D_T(r).
-- **Forced mixing.** Inlet fans and outlet fans are separate relays (GPIO 25 and GPIO 26) on each module, for purging the chamber between experiments. On/off only, no PWM speed control.
+- **Fans.** Inlet fans (relay 2, GPIO 25) mix the gases inside the chamber. Outlet fans (relay 3, GPIO 26) clear the chamber and discharge gases. On/off only, no PWM. Each group has its own MQTT command.
 - **Orchestration.** Each module runs an ESP32 talking MQTT over WiFi to a central Raspberry Pi 5 with touchscreen. The Pi runs the broker, the control loops, the UI, and data logging.
 
 **Scientific targets.**
@@ -24,7 +24,7 @@ A **5-module atmospheric turbulence chamber** for Free-Space Optical (FSO), Visi
 
 ## 2. System architecture (one paragraph)
 
-Each chamber **module** is electrically self-contained. A Meanwell UHP-200-24 feeds the NiChrome heater; relay 4 (GPIO 27) switches that 24 V supply, and GPIO 23 PWM (100–500 Hz, LEDC) drives an MCP1407 into an IRFZ44 low-side MOSFET. The MCP1407's 12 V rail (Traco TXN 35-112) is always on and is not switched. Inlet fans (relay 2, GPIO 25) and outlet fans (relay 3, GPIO 26) are digital outputs. The ESP32 reads 1 closed-loop temperature sensor on the confirmed GPIO 4 bus and 5 sensors on the vertical array (GPIO 5, not in the confirmed pin map), runs a local PID, and publishes telemetry over WiFi MQTT to a central **Raspberry Pi 5** that hosts the Mosquitto broker, a Python orchestrator (per-module state machines, purge cycles, data logging), and a touchscreen UI for live setpoint control and Cn² readout.
+Each chamber **module** is electrically self-contained. A Meanwell UHP-200-24 feeds the NiChrome heater; relay 4 (GPIO 27) switches that 24 V supply, and GPIO 23 PWM (100–500 Hz, LEDC) drives an MCP1407 into an IRFZ44 low-side MOSFET. The MCP1407's 12 V rail (Traco TXN 35-112) is always on and is not switched. Inlet fans (relay 2, GPIO 25) and outlet fans (relay 3, GPIO 26) are independent digital outputs. The ESP32 has its own supply (for example a USB hub, which also allows a cabled data connection) and is not fed from the 12 V rail or from a 5 V output of the control box. It reads every DS18B20 — the control sensor and the Cn² array — on GPIO 4, runs a local PID, and publishes telemetry over WiFi MQTT to a central **Raspberry Pi 5** that hosts the Mosquitto broker, a Python orchestrator (per-module state machines, purge cycles, data logging), and a touchscreen UI for live setpoint control and Cn² readout.
 
 ```
                       ┌──────────────────────────────────────────┐
@@ -55,7 +55,7 @@ Each chamber **module** is electrically self-contained. A Meanwell UHP-200-24 fe
 | Item | Part | Qty | Use |
 |---|---|---|---|
 | 24 V heater PSU | Meanwell **UHP-200-24** | 6 (5 + 1 spare) | One per module |
-| 12 V auxiliary PSU | TRACOPOWER **TXN 35-112** | 6 | One per module (ESP32 + fans) |
+| 12 V auxiliary PSU | TRACOPOWER **TXN 35-112** | 6 | One per module (MCP1407 gate driver and fans). The ESP32 has its own supply. |
 | MCU | **ESP32-DEV-38P** (Seeit) | 3 | Chamber modules |
 | MCU (alt) | **ESP32-DEV-30P** (Seeit) | 3 | Earmarked for chamber too (TBC) |
 | Heater MOSFET (direct 3.3 V drive) | Infineon **IRLB8721PBF** TO-220 | 20 | Path A, purchased. Not the wired module. |
@@ -93,8 +93,9 @@ Each chamber **module** is electrically self-contained. A Meanwell UHP-200-24 fe
 
 - **24 V rail (UHP-200-24):** heater circuit. Up to 8.4 A. Inline 10 A fuse + 85 °C thermal fuse on the heater leg. Relay 4 (GPIO 27) switches this supply.
 - **12 V rail (TXN 35-112):** MCP1407 gate-driver supply. Always on, not switched. The fan relays switch the fans; they do not switch this rail.
+- **ESP32 supply:** independent of the control box. A USB hub is one way to power the board and still read it over the cable. It is not taken from the 12 V rail or from a 5 V output of the control box. Grounds are still common with the power rails.
 
-The two rails share GND (mandatory — MOSFET source and ESP32 ground must be common for gate drive to reference correctly). Tie 24 V and 12 V grounds at one point per module, star topology if multiple modules share a chassis. Whether the ESP32 itself is fed from 5 V or from this 12 V rail is still open (§11).
+The two power rails share GND with the ESP32 (mandatory — MOSFET source and ESP32 ground must be common for gate drive to reference correctly). Tie 24 V, 12 V, and ESP32 grounds at one point per module, star topology if multiple modules share a chassis.
 
 ### 4.2 Heater drive
 
@@ -135,16 +136,16 @@ The confirmed wiring is the 4-channel relay board, not a fan MOSFET.
 | 3 | 26 | Outlet fans |
 | 4 | 27 | 24 V supply for the heater circuit |
 
-Inlet and outlet are separate relays. The firmware's single fan command still turns both fan relays on or off together, because separate commands were not specified. No fan PWM. Coil polarity was not specified (§11).
+Inlet and outlet are separate relays and separate commands (`cmd/fan_in`, `cmd/fan_out`). No fan PWM. Purge and SAFE_OFF turn the outlet fans on (discharge). They do not change the inlet fans. Coil polarity was not specified (§11).
 
 The earlier IRLB8721 fan switch is not this wiring.
 
 ### 4.4 Temperature sensors
 
-- **Heater control loop (received):** 1× DFR0198 (waterproof DS18B20 with cable) on the confirmed GPIO 4 bus, mounted near the wire to give a fast control feedback signal. Place close enough to track wire temperature, far enough to survive long-term. Pull-up is 4.7 kΩ to 3V3.
-- **Cn² array (to be ordered):** 5× bare DS18B20 in a vertical line on the side wall, spaced ~10 cm apart. Firmware still puts them on a separate 1-Wire bus (GPIO 5). That bus was not in the confirmed DevKit V1 map and was left unchanged. 4.7 kΩ pullup on the data line, 3-wire mode (VCC + GND + DATA).
+- **One DS18B20 bus (GPIO 4):** the Cn² array is these sensors. 5× bare DS18B20 in a vertical line on the side wall, spaced ~10 cm apart, plus the control sensor (DFR0198, waterproof, near the wire). All of them share GPIO 4. Pull-up is 4.7 kΩ to 3V3. 3-wire mode (VCC + GND + DATA). There is no second bus.
+- **Control sensor vs array:** the firmware still reports `ctrl` and `array` separately. The control device is selected by ROM address (`CTRL_SENSOR_ROM` in `board_config.h`). Which ROM that is has not been assigned (TODO). Do not use a 1-Wire search index as the control sensor.
 
-Both buses use 3.3 V from the ESP32 LDO output (DS18B20 spec is 3.0–5.5 V).
+The bus uses 3.3 V from the ESP32 (DS18B20 spec is 3.0–5.5 V).
 
 ### 4.5 ESP32 pin map (ESP32 DevKit V1, 30-pin)
 
@@ -153,21 +154,16 @@ Confirmed wiring for the **ESP32 DevKit V1 (30-pin)** module. A different ESP32 
 | Function | GPIO | Notes |
 |---|---|---|
 | Heater PWM | GPIO 23 | LEDC channel 0, 100–500 Hz. MCP1407 input, then IRFZ44 low-side MOSFET on the 24 V NiChrome rail. |
-| DS18B20 1-Wire | GPIO 4 | 4.7 kΩ pull-up to 3V3. Control sensor (DFR0198) is on this bus. |
+| DS18B20 1-Wire | GPIO 4 | 4.7 kΩ pull-up to 3V3. Cn² array and control sensor share this bus. Control sensor is a ROM address, not a second pin (TODO: which ROM). |
 | Relay 1 | GPIO 33 | Unused / spare. Digital output. |
-| Relay 2 | GPIO 25 | Inlet fans. Digital output. Not heater PWM. |
-| Relay 3 | GPIO 26 | Outlet fans. Digital output. |
-| Relay 4 | GPIO 27 | 24 V power supply for the heater circuit. Digital output. |
+| Relay 2 | GPIO 25 | Inlet fans (mix gases inside). Digital output. Not heater PWM. `cmd/fan_in`. |
+| Relay 3 | GPIO 26 | Outlet fans (clear-up / discharge). Digital output. `cmd/fan_out`. |
+| Relay 4 | GPIO 27 | 24 V power supply for the heater circuit. Digital output. Held off until an enable policy is chosen (§11). |
+| Status LED | GPIO 2 | Onboard LED on the DevKit V1. |
 | 12 V gate-driver supply | — | MCP1407 VDD. Always on, not switched. No GPIO. |
+| ESP32 supply | — | Independent (for example a USB hub). Not the 12 V rail and not 5 V from the control box. |
 
-These pins are still in `board_config.h`. They were **not** in the confirmed map and were left unchanged:
-
-| Function | GPIO | Notes |
-|---|---|---|
-| Cn² array 1-Wire | GPIO 5 | 5× DS18B20, separate from GPIO 4 |
-| Status LED | GPIO 2 | Onboard blue LED |
-| Thermal fuse status (optional) | GPIO 34 | Input-only, monitors if 85 °C fuse blew |
-| Reserved (current sense ADC) | GPIO 35 | Future |
+GPIO 5 is not a sensor bus. GPIO 34 (thermal-fuse input) and GPIO 35 (current sense) are not part of this design; they were removed.
 
 Avoid: GPIO 0, 1, 3 (boot/UART), GPIO 6–11 (SPI flash), GPIO 12 (boot strap), GPIO 15 (boot strap).
 
@@ -201,7 +197,7 @@ FAULT       ── manual reset ─────▶ SAFE_OFF
 **Safety invariants (enforced in firmware, regardless of MQTT state):**
 - If heater control sensor reads > 90 °C → cut heater PWM to 0 immediately.
 - If any of the 5 array sensors reads > 60 °C → cut heater PWM (PMMA wall protection).
-- If MQTT disconnected for > 30 s → enter SAFE_OFF (heater 0 %, fans on, broadcast fault).
+- If MQTT disconnected for > 30 s → enter SAFE_OFF (heater 0 %, outlet fans on, broadcast fault).
 - If sensor reading fails (1-Wire error) for > 5 consecutive cycles → enter SAFE_OFF.
 - On boot, heater output is always 0 until first valid setpoint received. **MOSFET gate must have hardware pulldown — never rely on firmware for boot-time safety.**
 
@@ -211,7 +207,7 @@ FAULT       ── manual reset ─────▶ SAFE_OFF
 - PID gains start as configurable constants; tune per module from step-response data.
 
 **Telemetry cadence:**
-- 1 Hz: all 6 temperatures, PWM duty, fan state, fault flags.
+- 1 Hz: all 6 temperatures, PWM duty, inlet and outlet fan state, fault flags.
 - 0.1 Hz: WiFi RSSI, uptime, free heap.
 
 ---
@@ -254,7 +250,7 @@ All topics under `chamber/`. Module IDs are `m1` … `m5`.
 | Topic | Payload (JSON) | Rate |
 |---|---|---|
 | `chamber/m{N}/temps` | `{"ctrl": 245.3, "array": [22.1, 23.4, 25.8, 28.9, 30.2], "ts": 1718000000}` | 1 Hz |
-| `chamber/m{N}/status` | `{"state": "STEADY_STATE", "pwm": 0.42, "fan": false, "uptime_s": 3600, "rssi": -55}` | 1 Hz |
+| `chamber/m{N}/status` | `{"state": "STEADY_STATE", "pwm": 0.42, "fan_in": false, "fan_out": false, "uptime_s": 3600, "rssi": -55}` | 1 Hz |
 | `chamber/m{N}/fault` | `{"code": "OVERTEMP_ARRAY", "value": 62.3, "ts": ...}` | on event |
 
 ### 7.2 Pi → ESP32 (commands)
@@ -262,7 +258,8 @@ All topics under `chamber/`. Module IDs are `m1` … `m5`.
 | Topic | Payload | Effect |
 |---|---|---|
 | `chamber/m{N}/cmd/setpoint` | `{"target_c": 250.0}` or `{"pwm_pct": 35}` | Set PID setpoint or open-loop duty |
-| `chamber/m{N}/cmd/fan` | `{"on": true}` | Switch inlet and outlet fan relays together |
+| `chamber/m{N}/cmd/fan_in` | `{"on": true}` | Inlet fans: mix gases inside the chamber |
+| `chamber/m{N}/cmd/fan_out` | `{"on": true}` | Outlet fans: clear-up / discharge gases |
 | `chamber/m{N}/cmd/purge` | `{"duration_s": 60, "settle_s": 30}` | Run purge sequence |
 | `chamber/m{N}/cmd/stop` | `{}` | Immediate SAFE_OFF |
 | `chamber/m{N}/cmd/config` | `{"pid": {"kp": 5.0, "ki": 0.1, "kd": 0.0}, "limits": {...}}` | Update PID and safety limits |
@@ -375,9 +372,6 @@ atmospheric-chamber/
 
 - **Relay polarity.** The confirmed map assigns the four relay functions and does not say active-high or active-low. Chamber firmware keeps the previous fan convention (`RELAY_LEVEL_ON` = HIGH in `board_config.h`). The heater-board bench sketch assumes active-low. Neither is confirmed.
 - **Heater 24 V relay enable.** Relay 4 is the 24 V supply for the heater circuit. Firmware configures it as a digital output and holds it off, including in `Heater::cutoff()`. It does not turn that supply on when a setpoint or PWM command arrives.
-- **Inlet vs outlet commands.** One fan MQTT command still asserts GPIO 25 and GPIO 26 together. Separate inlet and outlet commands were not specified.
-- **Cn² array bus.** GPIO 5 is still the array bus in firmware. The confirmed map names only the GPIO 4 DS18B20 bus.
-- **ESP32 supply rail.** The heater-board write-up says the control box feeds the ESP32 with 5 V. Older text said the 12 V rail feeds the ESP32 through its onboard regulator. The confirmed fact is only that the 12 V gate-driver rail is always on.
 - **ESP32 variant mix.** The confirmed map is the 30-pin DevKit V1. 38-pin boards are still in stock and were not given a different map. Both PlatformIO envs compile `board_config.h`. A different module changes that file only.
 - **Cable reels:** 98 m, 36 m, 623 m shielded reels received from RS. Cross-section / core count needs to be checked on each label before assignment to heater distribution vs sensor buses.
 - **Aluminum mounting plate for UHP-200-24:** must be in place before sustained full-power operation, otherwise PSU derates significantly.

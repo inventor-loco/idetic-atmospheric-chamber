@@ -43,7 +43,7 @@ which talks **MQTT over WiFi** to a central **Raspberry Pi 5**:
 - **Closed-loop control** — one DS18B20 near the wire feeds a per-module **PID**
   on the ESP32; a hardware/firmware **safety layer** cuts the heater on
   over-temperature, sensor loss, or broker timeout.
-- **Forced mixing** — inlet fans (GPIO 25) and outlet fans (GPIO 26) purge the chamber between runs.
+- **Fans** — inlet fans (GPIO 25, `cmd/fan_in`) mix the gases inside the chamber. Outlet fans (GPIO 26, `cmd/fan_out`) discharge them. The ESP32 has its own supply (for example a USB hub).
 - **Orchestration** — the Pi 5 hosts the **Mosquitto broker**, an **asyncio**
   orchestrator (per-module state mirror, purge coordination, data logging), a
   **touch UI**, and the **online Cn² analysis**.
@@ -129,7 +129,7 @@ All topics under `chamber/`, module IDs `m1`…`m5`. The schema is defined once 
 firmware's `mqtt_client.cpp`. Highlights:
 
 - **Telemetry (ESP32 → Pi):** `chamber/m{N}/temps`, `/status`, `/fault`
-- **Commands (Pi → ESP32):** `chamber/m{N}/cmd/{setpoint,fan,purge,stop,config}`
+- **Commands (Pi → ESP32):** `chamber/m{N}/cmd/{setpoint,fan_in,fan_out,purge,stop,config}`
 - **Broadcast:** `chamber/all/cmd/stop`, `chamber/all/cmd/purge`
 
 Full table: [`docs/07-mqtt-schema.md`](docs/07-mqtt-schema.md).

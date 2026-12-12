@@ -21,20 +21,22 @@
 // ---------------------------------------------------------------------------
 namespace pins {
 constexpr int HEATER_PWM          = 23;  // LEDC -> MCP1407 -> IRFZ44, 24 V NiChrome
-constexpr int CTRL_SENSOR_1WIRE   = 4;   // DS18B20 bus, 4.7 kΩ pull-up to 3V3
+constexpr int CTRL_SENSOR_1WIRE   = 4;   // all DS18B20s (Cn² array + control), 4.7 kΩ to 3V3
 constexpr int RELAY1_SPARE        = 33;  // unused / spare, digital output
-constexpr int RELAY2_INLET_FANS   = 25;  // inlet fans, digital output (not LEDC)
-constexpr int RELAY3_OUTLET_FANS  = 26;  // outlet fans, digital output
+constexpr int RELAY2_INLET_FANS   = 25;  // inlet fans: mix gases inside the chamber
+constexpr int RELAY3_OUTLET_FANS  = 26;  // outlet fans: clear-up / discharge gases
 constexpr int RELAY4_HEATER_24V   = 27;  // 24 V supply for the heater circuit
-
-// Not in the confirmed DevKit V1 map. Left unchanged.
-constexpr int ARRAY_1WIRE         = 5;   // 5x DS18B20 Cn2 array (4.7k pullup)
-constexpr int STATUS_LED          = 2;   // onboard blue LED
-constexpr int THERMAL_FUSE_STAT   = 34;  // input-only, monitors 85C fuse leg
-constexpr int CURRENT_SENSE_ADC   = 35;  // reserved, future current sense
+constexpr int STATUS_LED          = 2;   // onboard LED on the DevKit V1
 }  // namespace pins
 
-// The 12 V rail that supplies the MCP1407 is always on. It has no GPIO.
+// The 12 V rail supplies the MCP1407 and is always on. It has no GPIO.
+// The ESP32 has its own supply (for example a USB hub). It is not fed from
+// that rail or from a 5 V output of the control box.
+
+// Control sensor on the shared GPIO 4 bus. All zeros = not assigned yet.
+// sensors.cpp must not treat a 1-Wire search index as this device.
+// TODO: set this to the control sensor's ROM address.
+constexpr uint8_t CTRL_SENSOR_ROM[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 
 // Coil level for "relay on". The confirmed map does not state polarity.
 // 1 / 0 match the Arduino HIGH / LOW values the previous fan output used

@@ -289,12 +289,12 @@ Ruta de referencia, dueño `iotlab`, archivo local conservado entre sesiones (cr
 sudo -u iotlab touch /home/iotlab/chamber_samples.db
 ```
 
-El esquema `$REPO/deploy/raspberry-pi/nodered/schema.sql` es el **mismo** que el del logger Python `deploy/raspberry-pi/logger/mqtt_sqlite_logger.py`, para que ambos escritores sean intercambiables. Las columnas no se han modificado. Se activa `PRAGMA journal_mode=WAL`, como en el logger y en el criterio de pruebas del Bloque II.
+El esquema `$REPO/deploy/raspberry-pi/nodered/schema.sql` es el **mismo** que el del logger Python `deploy/raspberry-pi/logger/mqtt_sqlite_logger.py`, para que ambos escritores sean intercambiables. `status` guarda `fan_in` y `fan_out` (el campo único `fan` ya no existe). Se activa `PRAGMA journal_mode=WAL`, como en el logger y en el criterio de pruebas del Bloque II.
 
 **Tópicos de la cámara** (no se cambia el contrato de la cámara para adaptarlo al de P3):
 
 - `chamber/+/temps`: `{"ctrl", "array":[5], "ts"}`, con campos opcionales `adc`, `unix_ts`, `unix_ts_ms`, `ntp_ok` y `unit`.
-- `chamber/+/status`: `{"state", "pwm", "fan", "uptime_s", "rssi", "fw"}`.
+- `chamber/+/status`: `{"state", "pwm", "fan_in", "fan_out", "uptime_s", "rssi", "fw"}`.
 
 `ts` es el tiempo de arranque del ESP32 (`millis()/1000`), análogo al `uptime_ms` del Bloque II (tiempo desde el arranque, no una fecha). Si el nodo envía también `unix_ts` (NTP), se guarda en su columna. Node-RED añade siempre `recv_ts_utc` y `recv_ts_unix` en la recepción.
 
@@ -329,7 +329,7 @@ En el Debug deben aparecer seis escrituras (un `ctrl` y cinco `array`). El panel
 
 ```bash
 mosquitto_pub -h 127.0.0.1 -t chamber/m1/status -r \
-  -m '{"state":"IDLE","pwm":0.0,"fan":false,"uptime_s":12,"rssi":-50,"fw":"0.1.0-adc-test"}'
+  -m '{"state":"IDLE","pwm":0.0,"fan_in":false,"fan_out":false,"uptime_s":12,"rssi":-50,"fw":"0.1.0-adc-test"}'
 ```
 
 Consulta directa, como `iotlab`:

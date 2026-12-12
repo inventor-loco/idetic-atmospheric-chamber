@@ -56,8 +56,8 @@ y los ventiladores no se cablean en estas prácticas.
 | ESP32-DEV-38P o ESP32-DEV-30P (Seeit) | `PROJECT_SEED.md` §3.1, `firmware/esp32-module` env `esp32dev_30p` (DevKit V1 confirmado) o `esp32dev_38p` | Una placa por grupo. El cableado confirmado del módulo es el DevKit V1 de 30 pines. Estas prácticas no usan el PWM ni los relés. |
 | Sensor de gas analógico (el enunciado antiguo dice MQ-135 o equivalente) | `docs/Practica_Laboratorio_IoT_MQTT.doc` | Prácticas 1, 2 y 5. No está en el BOM de la cámara. |
 | DFRobot DFR0198 (DS18B20 estanco) | `PROJECT_SEED.md` §3.1 | Sonda de control, bus GPIO 4. El pedido de la cámara es de 6 unidades en total, no una por estudiante. |
-| DS18B20 desnudo | `PROJECT_SEED.md` §3.2, «still to source» | Array vertical, bus GPIO 5. En la cámara son 5 por módulo. |
-| Resistencia 4,7 kΩ | `PROJECT_SEED.md` §3.2, pull-up del 1-Wire | Una por bus en la práctica 3. |
+| DS18B20 desnudo | `PROJECT_SEED.md` §3.2, «still to source» | Array vertical, el mismo bus GPIO 4 que la sonda de control. En la cámara son 5 por módulo. |
+| Resistencia 4,7 kΩ | `PROJECT_SEED.md` §3.2, pull-up del 1-Wire | Una en el único bus de la práctica 3. |
 | Resistencia 10 kΩ | `PROJECT_SEED.md` §3.2, pull-down de puerta | Solo si la salida analógica del módulo de gas puede llegar a 5 V: dos unidades como divisor. |
 | Protoboard, cables puente, cable USB | Enunciado antiguo | Todas. |
 | Raspberry Pi 5, u otro PC con Mosquitto | `PROJECT_SEED.md` §3.1 (la cámara tiene dos Pi 5) | Broker de clase. No usar el broker del orquestador. |
@@ -71,10 +71,11 @@ GPIO 4 (pull-up 4,7 kΩ a 3V3). El carril de 12 V del driver de puerta está
 siempre encendido. Otro módulo ESP32 puede necesitar otro cableado; los
 números están solo en ese header.
 
-Estas prácticas usan el subconjunto que sigue en ese mismo header: GPIO 34
-(ADC, solo entrada), GPIO 2 (LED de la placa), GPIO 4 (1-Wire de control),
-GPIO 5 (1-Wire del array; ese bus no entró en el mapa confirmado y se dejó
-igual). No cablean el PWM ni los relés.
+Estas prácticas usan GPIO 2 (LED de la placa, `pins::STATUS_LED`) y GPIO 4
+(todos los DS18B20). El ADC del sensor de gas de las prácticas 1, 2 y 5
+sigue en GPIO 34: ese pin no está en el mapa de la cámara (no hay entrada
+de fusible térmico ni medida de corriente). No hay bus en GPIO 5. No
+cablean el PWM ni los relés.
 
 ## Credenciales
 

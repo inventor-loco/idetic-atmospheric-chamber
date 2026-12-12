@@ -19,9 +19,10 @@ The ESP32 is a 30-pin DevKit V1 with USB-C and a CP2102 USB-UART (the bench
 sketch also names the module ESP32-WROOM). The MCP1407 is the 6 A gate driver
 in DIP-8. The IRFZ44(N) switches the 24 V NiChrome rail (about 8 A). The MOSFET
 is entirely off the PCB: the high-current wires solder directly to its leads.
-The control box supplies 5 V (ESP32), 12 V, and 24 V. The supply grounds are
-joined off the board. Whether the chamber module's ESP32 is fed from that 5 V
-or from the 12 V rail is still open in [`PROJECT_SEED.md`](../../PROJECT_SEED.md) §11.
+The control box supplies 12 V and 24 V. The ESP32 has its own supply,
+independent of that box (for example a USB hub, which also allows a cabled
+data connection). It is not fed from the 12 V rail or from a 5 V output of
+the control box. The supply grounds are joined off the board.
 
 **This board uses the confirmed ESP32 DevKit V1 (30-pin) pin map.** Firmware
 GPIO numbers live only in
@@ -63,11 +64,11 @@ flowchart LR
   ESP --> REL
 ```
 
-Supplies from the control box, and the passives around the driver:
+Supplies, and the passives around the driver:
 
 | Supply / net | Where it goes |
 |---|---|
-| 5 V | ESP32 |
+| ESP32 | Own supply, for example a USB hub. Not 12 V and not 5 V from the control box. |
 | 12 V | MCP1407 VDD, always on (not switched), decoupled by C2 (electrolytic; value not recorded) |
 | 24 V | NiChrome rail, low-side switched by the off-board IRFZ44(N). Relay 4 (GPIO27) switches this supply. |
 | Common ground | Joined off the board, between the supplies |
@@ -152,7 +153,7 @@ table was inferred from resistor colour bands.
 
 | Ref | Part | Value | Role |
 |---|---|---|---|
-| — | ESP32 DevKit V1 | 30-pin, USB-C, CP2102 | Controller. 5 V from the control box. |
+| — | ESP32 DevKit V1 | 30-pin, USB-C, CP2102 | Controller. Own supply (for example USB). |
 | IC1 | MCP1407 | DIP-8, 6 A gate driver | VDD = 12 V. Input is GPIO23. |
 | — | IRFZ44(N) | Low-side MOSFET, off-board | Switches the 24 V NiChrome rail (about 8 A). Leads take the 8 A wires directly. |
 | R1 | Resistor | 4.7 kΩ | DS18B20 pull-up, DATA to 3V3. Confirmed value. |

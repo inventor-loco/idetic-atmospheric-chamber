@@ -76,14 +76,14 @@ Topics:
 | Topic | Quién | Payload |
 |---|---|---|
 | `lab/51535/<grupo>/heartbeat` | ESP32, 1 Hz, QoS 0 | `{"seq","adc","ts","rssi","state"}` |
-| `lab/51535/<grupo>/status` | ESP32, retenido | `state`, `pwm`, `fan`, `uptime_s`, `rssi` |
+| `lab/51535/<grupo>/status` | ESP32, retenido | `state`, `pwm`, `fan_in`, `fan_out`, `uptime_s`, `rssi` |
 | `lab/51535/<grupo>/fault` | ESP32, al entrar en `SAFE_OFF` | `code`, `value`, `ts` |
 | `lab/51535/<grupo>/cmd/run` | vosotros, QoS 1 | `{}` |
 | `lab/51535/<grupo>/cmd/stop` | vosotros, QoS 1 | `{}` |
 | `lab/51535/all/cmd/stop` | vosotros, QoS 1 | `{}` |
 
 `pwm` es 1 cuando el estado es `RUN` y 0 en caso contrario. No es el duty
-del calentador: es el indicador del actuador de clase. `fan` queda en false.
+del calentador: es el indicador del actuador de clase. `fan_in` y `fan_out` quedan en false.
 
 `RUN` no es un estado de la cámara. Hace el papel de «actuador habilitado»,
 que allí cubren `HEATING` y `STEADY_STATE`. `IDLE` y `SAFE_OFF` sí se llaman

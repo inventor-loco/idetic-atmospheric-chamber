@@ -36,9 +36,9 @@ conversión. La referencia está en [`solucion/`](solucion/).
 
 El ESP32-WROOM de estas placas tiene WiFi y un ADC de 12 bits (cuentas
 0…4095). El GPIO 34 es solo entrada y pertenece al ADC1. El ADC2 deja de
-ser fiable con la radio encendida; por eso el enunciado antiguo, y la
-cámara, reservan el 34 para una lectura analógica
-(`pins::THERMAL_FUSE_STAT` en `board_config.h` es el mismo GPIO).
+ser fiable con la radio encendida; por eso el enunciado antiguo usa el 34
+para el sensor de gas. La cámara no usa ese pin: no hay entrada de fusible
+térmico ni medida de corriente.
 
 El GPIO 2 es el LED de la placa (`pins::STATUS_LED`). Evitad GPIO 0, 1, 3
 (arranque y UART), 6–11 (flash) y 12 y 15 (straps de arranque). Es la misma

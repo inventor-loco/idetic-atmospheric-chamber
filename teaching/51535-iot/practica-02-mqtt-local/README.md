@@ -40,7 +40,7 @@ Convenios que vais a copiar, y los que no:
 | Cámara (`docs/07`) | Esta práctica |
 |---|---|
 | `chamber/m1/status` | `lab/51535/<grupo>/status` |
-| Claves `state`, `pwm`, `fan`, `uptime_s`, `rssi` | Las mismas claves |
+| Claves `state`, `pwm`, `fan_in`, `fan_out`, `uptime_s`, `rssi` | Las mismas claves |
 | `status` retenido, telemetría en QoS 0 | Igual |
 | Comandos en QoS 1, los publica el orquestador | El comando del LED se publica con `mosquitto_pub -q 1` |
 | `ts` en `temps` | Segundos desde el arranque (`millis()/1000`), que es lo que envía `main.cpp` de la cámara |
@@ -50,10 +50,10 @@ ESP32: la librería no lo ofrece. El esquema pide QoS 1 en los comandos, y
 quien publica esos comandos es el cliente de escritorio o, en la cámara, el
 orquestador Python.
 
-`pwm` y `fan` van en el `status` para que el objeto tenga la misma forma.
-En esta práctica no hay calentador ni ventilador: `pwm` queda en 0 y `fan`
-en false. El LED no es el PWM del calentador; es un actuador de clase para
-comprobar la suscripción.
+`pwm`, `fan_in` y `fan_out` van en el `status` para que el objeto tenga la
+misma forma. En esta práctica no hay calentador ni ventiladores: `pwm` queda
+en 0 y los dos ventiladores en false. El LED no es el PWM del calentador; es
+un actuador de clase para comprobar la suscripción.
 
 El prefijo `lab/51535/` es deliberado. El orquestador está suscrito a
 `chamber/+/+`. No publiquéis en `chamber/`.
@@ -154,7 +154,7 @@ python3 python/suscriptor.py --broker 127.0.0.1 --duration 20
 | Mosquitto local en marcha y suscripción demostrada en la LAN | 2 |
 | JSON de `co2` con `sensor_id`, `tipo`, `valor` (ppm), `adc` y `ts` | 2 |
 | Topic bajo `lab/51535/<grupo>/` y client id distinto del de otro grupo | 2 |
-| `status` retenido con `state`, `pwm`, `fan`, `uptime_s`, `rssi` | 2 |
+| `status` retenido con `state`, `pwm`, `fan_in`, `fan_out`, `uptime_s`, `rssi` | 2 |
 | `cmd/led` enciende y apaga el GPIO 2 | 2 |
 
 ## Errores frecuentes

@@ -13,7 +13,7 @@ def test_modules_start_offline():
 def test_update_marks_online_and_stores_payload():
     mgr = ModuleManager()
     mgr.update_temps("m1", Temps(ctrl=245.3, array=[22.1, 23.4, 25.8, 28.9, 30.2], ts=1))
-    mgr.update_status("m1", Status(state="HEATING", pwm=0.42, fan=False, uptime_s=10, rssi=-55))
+    mgr.update_status("m1", Status(state="HEATING", pwm=0.42, fan_in=False, fan_out=False, uptime_s=10, rssi=-55))
 
     snap = mgr.snapshot("m1")
     assert snap.online

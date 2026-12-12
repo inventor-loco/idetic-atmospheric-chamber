@@ -20,8 +20,10 @@ Command decode(const String& topic, const JsonDocument& doc) {
   if (topic.endsWith("/cmd/setpoint")) {
     if (doc["target_c"].is<float>()) { c.type = Command::SETPOINT; c.target_c = doc["target_c"]; }
     else if (doc["pwm_pct"].is<float>()) { c.type = Command::PWM; c.pwm_pct = doc["pwm_pct"]; }
-  } else if (topic.endsWith("/cmd/fan")) {
-    c.type = Command::FAN; c.fan_on = doc["on"] | false;
+  } else if (topic.endsWith("/cmd/fan_in")) {
+    c.type = Command::FAN_IN; c.fan_on = doc["on"] | false;
+  } else if (topic.endsWith("/cmd/fan_out")) {
+    c.type = Command::FAN_OUT; c.fan_on = doc["on"] | false;
   } else if (topic.endsWith("/cmd/purge")) {
     c.type = Command::PURGE; c.purge_s = doc["duration_s"] | 60; c.settle_s = doc["settle_s"] | 30;
   } else if (topic.endsWith("/cmd/stop")) {
@@ -101,12 +103,13 @@ void MqttClient::publishTemps(const SensorReadings& r, uint32_t ts) {
   mqtt.publish(t.c_str(), reinterpret_cast<uint8_t*>(buf), n, /*retain=*/false);
 }
 
-void MqttClient::publishStatus(const char* state, float pwm, bool fan,
+void MqttClient::publishStatus(const char* state, float pwm, bool fan_in, bool fan_out,
                                uint32_t uptime_s, int rssi) {
   JsonDocument doc;
   doc["state"] = state;
   doc["pwm"] = pwm;
-  doc["fan"] = fan;
+  doc["fan_in"] = fan_in;
+  doc["fan_out"] = fan_out;
   doc["uptime_s"] = uptime_s;
   doc["rssi"] = rssi;
   doc["fw"] = CHAMBER_FW_VERSION;   // lets the orchestrator confirm OTA result

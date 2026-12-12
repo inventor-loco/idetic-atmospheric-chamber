@@ -99,7 +99,8 @@ void publishStatus() {
   JsonDocument doc;
   doc["state"] = "RUN";
   doc["pwm"] = 0.0;
-  doc["fan"] = false;
+  doc["fan_in"] = false;
+  doc["fan_out"] = false;
   doc["uptime_s"] = millis() / 1000;
   doc["rssi"] = WiFi.RSSI();
   char buf[192];

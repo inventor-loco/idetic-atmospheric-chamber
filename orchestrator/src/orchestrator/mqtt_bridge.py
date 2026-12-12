@@ -81,8 +81,11 @@ class MqttBridge:
         await self._publish(topics.cmd_setpoint(module_id),
                             sp.model_dump(exclude_none=True))
 
-    async def set_fan(self, module_id: str, cmd: FanCmd) -> None:
-        await self._publish(topics.cmd_fan(module_id), cmd.model_dump())
+    async def set_fan_in(self, module_id: str, cmd: FanCmd) -> None:
+        await self._publish(topics.cmd_fan_in(module_id), cmd.model_dump())
+
+    async def set_fan_out(self, module_id: str, cmd: FanCmd) -> None:
+        await self._publish(topics.cmd_fan_out(module_id), cmd.model_dump())
 
     async def purge(self, module_id: str, cmd: PurgeCmd) -> None:
         await self._publish(topics.cmd_purge(module_id), cmd.model_dump())

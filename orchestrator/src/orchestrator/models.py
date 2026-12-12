@@ -29,7 +29,8 @@ class Status(BaseModel):
 
     state: State
     pwm: float = Field(ge=0.0, le=1.0)
-    fan: bool
+    fan_in: bool
+    fan_out: bool
     uptime_s: int
     rssi: int
     fw: str | None = None   # running firmware version; confirms OTA result

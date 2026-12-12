@@ -67,7 +67,8 @@ CREATE TABLE IF NOT EXISTS status (
     module_id    TEXT    NOT NULL,
     state        TEXT,
     pwm          REAL,
-    fan          INTEGER,
+    fan_in       INTEGER,
+    fan_out      INTEGER,
     uptime_s     INTEGER,
     rssi         INTEGER,
     fw           TEXT,
@@ -81,8 +82,21 @@ def connect_db(path: Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
     conn.executescript(SCHEMA)
+    _migrate_status_fans(conn)
     conn.commit()
     return conn
+
+
+def _migrate_status_fans(conn: sqlite3.Connection) -> None:
+    """Older databases stored one `fan` column. Split it into fan_in / fan_out."""
+    cols = [row[1] for row in conn.execute("PRAGMA table_info(status)")]
+    if "fan_in" not in cols:
+        if "fan" in cols:
+            conn.execute("ALTER TABLE status RENAME COLUMN fan TO fan_in")
+        else:
+            conn.execute("ALTER TABLE status ADD COLUMN fan_in INTEGER")
+    if "fan_out" not in cols:
+        conn.execute("ALTER TABLE status ADD COLUMN fan_out INTEGER")
 
 
 def _num(value, cast=float):
@@ -150,14 +164,19 @@ def insert_temps(conn: sqlite3.Connection, rows: list[tuple]) -> None:
     conn.commit()
 
 
+def _flag(value):
+    if value is None:
+        return None
+    return int(bool(value))
+
+
 def insert_status(conn: sqlite3.Connection, module_id: str, payload: dict, raw: str, recv: datetime) -> None:
-    fan = payload.get("fan")
     conn.execute(
         """
         INSERT INTO status (
-            recv_ts_utc, recv_ts_unix, module_id, state, pwm, fan,
+            recv_ts_utc, recv_ts_unix, module_id, state, pwm, fan_in, fan_out,
             uptime_s, rssi, fw, raw_payload
-        ) VALUES (?,?,?,?,?,?,?,?,?,?)
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
         """,
         (
             recv.isoformat(),
@@ -165,7 +184,8 @@ def insert_status(conn: sqlite3.Connection, module_id: str, payload: dict, raw: 
             module_id,
             payload.get("state"),
             _num(payload.get("pwm")),
-            None if fan is None else int(bool(fan)),
+            _flag(payload.get("fan_in")),
+            _flag(payload.get("fan_out")),
             _num(payload.get("uptime_s"), int),
             _num(payload.get("rssi"), int),
             payload.get("fw"),
