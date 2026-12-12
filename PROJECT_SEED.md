@@ -24,7 +24,16 @@ A **5-module atmospheric turbulence chamber** for Free-Space Optical (FSO), Visi
 
 ## 2. System architecture (one paragraph)
 
-Each chamber **module** is electrically self-contained. A Meanwell UHP-200-24 feeds the NiChrome heater; relay 4 (GPIO 27) switches that 24 V supply, and GPIO 23 PWM (100–500 Hz, LEDC) drives an MCP1407 into an IRFZ44 low-side MOSFET. The MCP1407's 12 V rail (Traco TXN 35-112) is always on and is not switched. Inlet fans (relay 2, GPIO 25) and outlet fans (relay 3, GPIO 26) are independent digital outputs. The ESP32 has its own supply (for example a USB hub, which also allows a cabled data connection) and is not fed from the 12 V rail or from a 5 V output of the control box. It reads every DS18B20 — the control sensor and the Cn² array — on GPIO 4, runs a local PID, and publishes telemetry over WiFi MQTT to a central **Raspberry Pi 5** that hosts the Mosquitto broker, a Python orchestrator (per-module state machines, purge cycles, data logging), and a touchscreen UI for live setpoint control and Cn² readout.
+Each chamber **module** has an ESP32 that only executes commands and streams temperatures. A Meanwell UHP-200-24 feeds the NiChrome heater; relay 4 (GPIO 27) switches that 24 V supply, and GPIO 23 PWM (open loop) drives an MCP1407 into an IRFZ44 low-side MOSFET. The MCP1407's 12 V rail (Traco TXN 35-112) is always on. Inlet fans (relay 2, GPIO 25) and outlet fans (relay 3, GPIO 26) move only when commanded. The ESP32 has its own supply (for example a USB hub). It publishes every DS18B20 on GPIO 4, tagged by ROM. The **Raspberry Pi 5** runs Mosquitto, the heartbeat, session sequences, Cn², logs, soft limits, and an HTML site. A PC is only a browser on that site.
+
+```mermaid
+flowchart LR
+  esp["ESP32 modules"]
+  pi["Raspberry Pi<br/>Mosquitto, orchestrator, HTML"]
+  pc["PC browser"]
+  esp <-->|"MQTT"| pi
+  pc -->|"HTTPS"| pi
+```
 
 ```
                       ┌──────────────────────────────────────────┐
@@ -136,14 +145,14 @@ The confirmed wiring is the 4-channel relay board, not a fan MOSFET.
 | 3 | 26 | Outlet fans |
 | 4 | 27 | 24 V supply for the heater circuit |
 
-Inlet and outlet are separate relays and separate commands (`cmd/fan_in`, `cmd/fan_out`). No fan PWM. Purge and SAFE_OFF turn the outlet fans on (discharge). They do not change the inlet fans. Coil polarity was not specified (§11).
+Inlet and outlet are separate commands (`cmd/fan_in`, `cmd/fan_out`). The spare relay is `cmd/spare`. No fan PWM. The ESP32 does not turn fans on or off for purge or for a safety cut. Relays are active-low: ON is GND (`RELAY_LEVEL_ON` = LOW). The OFF level is written before `pinMode(OUTPUT)`.
 
 The earlier IRLB8721 fan switch is not this wiring.
 
 ### 4.4 Temperature sensors
 
 - **One DS18B20 bus (GPIO 4):** the Cn² array is these sensors. 5× bare DS18B20 in a vertical line on the side wall, spaced ~10 cm apart, plus the control sensor (DFR0198, waterproof, near the wire). All of them share GPIO 4. Pull-up is 4.7 kΩ to 3V3. 3-wire mode (VCC + GND + DATA). There is no second bus.
-- **Control sensor vs array:** the firmware still reports `ctrl` and `array` separately. The control device is selected by ROM address (`CTRL_SENSOR_ROM` in `board_config.h`). Which ROM that is has not been assigned (TODO). Do not use a 1-Wire search index as the control sensor.
+- **No separate control sensor.** Every DS18B20 on GPIO 4 is published with its ROM. The heater is open loop. The safety layer uses the maximum of the valid readings. There is no PID.
 
 The bus uses 3.3 V from the ESP32 (DS18B20 spec is 3.0–5.5 V).
 
@@ -158,7 +167,7 @@ Confirmed wiring for the **ESP32 DevKit V1 (30-pin)** module. A different ESP32 
 | Relay 1 | GPIO 33 | Unused / spare. Digital output. |
 | Relay 2 | GPIO 25 | Inlet fans (mix gases inside). Digital output. Not heater PWM. `cmd/fan_in`. |
 | Relay 3 | GPIO 26 | Outlet fans (clear-up / discharge). Digital output. `cmd/fan_out`. |
-| Relay 4 | GPIO 27 | 24 V power supply for the heater circuit. Digital output. Held off until an enable policy is chosen (§11). |
+| Relay 4 | GPIO 27 | 24 V heater supply. Active-low. Closes when heater duty is above 0, opens after PWM is set to 0. |
 | Status LED | GPIO 2 | Onboard LED on the DevKit V1. |
 | 12 V gate-driver supply | — | MCP1407 VDD. Always on, not switched. No GPIO. |
 | ESP32 supply | — | Independent (for example a USB hub). Not the 12 V rail and not 5 V from the control box. |
@@ -171,44 +180,26 @@ Avoid: GPIO 0, 1, 3 (boot/UART), GPIO 6–11 (SPI flash), GPIO 12 (boot strap), 
 
 ## 5. Firmware architecture (ESP32)
 
-**Stack:** PlatformIO + Arduino framework (faster iteration; can drop to ESP-IDF later if needed).
+The module executes commands. It does not run purge, settle, or any other session. Full contract: [`firmware/esp32-module/docs/ARCHITECTURE.md`](firmware/esp32-module/docs/ARCHITECTURE.md).
 
-**Libraries:**
-- `OneWire` + `DallasTemperature` (DS18B20)
-- `PubSubClient` or `AsyncMqttClient` (MQTT)
-- `ArduinoJson` (telemetry payloads)
-- `ESP32 LEDC` (heater PWM, built-in)
-- Built-in WiFi
+**Stack:** PlatformIO + Arduino framework.
 
-**Per-module state machine:**
+**Libraries:** `OneWire`, `DallasTemperature`, `PubSubClient`, `ArduinoJson`, LEDC, WiFi.
 
-```
-IDLE ─── setpoint received ───▶ HEATING
-                                  │
-                                  ├── temp reached setpoint ───▶ STEADY_STATE
-                                  ├── thermal fuse blown ──────▶ FAULT
-                                  └── disconnect from MQTT ────▶ SAFE_OFF
+**Heater:** open loop. Duty above 0 closes relay 4 (if it is already closed, it stays closed), then PWM is applied on GPIO 23. Duty 0 writes PWM 0, then opens relay 4.
 
-STEADY_STATE ── purge command ───▶ PURGING ── purge done ────▶ SETTLING ── settled ──▶ READY ── back to STEADY_STATE
-STEADY_STATE ── stop command ────▶ SAFE_OFF
-FAULT       ── manual reset ─────▶ SAFE_OFF
-```
+**Safety layer** (the Pi cannot override it; fans are not moved):
 
-**Safety invariants (enforced in firmware, regardless of MQTT state):**
-- If heater control sensor reads > 90 °C → cut heater PWM to 0 immediately.
-- If any of the 5 array sensors reads > 60 °C → cut heater PWM (PMMA wall protection).
-- If MQTT disconnected for > 30 s → enter SAFE_OFF (heater 0 %, outlet fans on, broadcast fault).
-- If sensor reading fails (1-Wire error) for > 5 consecutive cycles → enter SAFE_OFF.
-- On boot, heater output is always 0 until first valid setpoint received. **MOSFET gate must have hardware pulldown — never rely on firmware for boot-time safety.**
+- Boot, watchdog reset, and brownout leave every relay OFF and duty 0.
+- Missed heartbeat (`HEARTBEAT_TIMEOUT_MS`, placeholder 10000, TODO) cuts the heater.
+- No valid array reading for `SENSOR_LOSS_TIMEOUT_MS` (placeholder, TODO) cuts the heater.
+- Max valid array reading above `HARD_TEMP_MAX_C` (placeholder, TODO) cuts the heater and latches. `cmd/reset_fault` clears it only after the temperature is back under the limit.
+- Duty is clamped to `MAX_DUTY`. Continuous on-time is capped by `MAX_HEATER_ON_MS` (both placeholders, TODO). The on-time cut is not latched.
+- `cmd/limits` may tighten those ceilings and is clamped if it tries to loosen them.
 
-**Control loop:**
-- PID on heater control sensor → PWM duty cycle.
-- Sample period: 1 Hz (DS18B20 12-bit conversion takes ~750 ms).
-- PID gains start as configurable constants; tune per module from step-response data.
+Heater cut is PWM 0, then relay 4 open.
 
-**Telemetry cadence:**
-- 1 Hz: all 6 temperatures, PWM duty, inlet and outlet fan state, fault flags.
-- 0.1 Hz: WiFi RSSI, uptime, free heap.
+**Telemetry:** about 1 Hz, every DS18B20 tagged by ROM, plus `status` (duty, relays, faults, uptime, RSSI).
 
 ---
 
@@ -249,27 +240,29 @@ All topics under `chamber/`. Module IDs are `m1` … `m5`.
 
 | Topic | Payload (JSON) | Rate |
 |---|---|---|
-| `chamber/m{N}/temps` | `{"ctrl": 245.3, "array": [22.1, 23.4, 25.8, 28.9, 30.2], "ts": 1718000000}` | 1 Hz |
-| `chamber/m{N}/status` | `{"state": "STEADY_STATE", "pwm": 0.42, "fan_in": false, "fan_out": false, "uptime_s": 3600, "rssi": -55}` | 1 Hz |
+| `chamber/m{N}/temps` | `{"sensors":[{"rom":"28aabbccddeeff00","c":23.45}],"ts":1718000000}` | 1 Hz |
+| `chamber/m{N}/status` | `{"state":"ON","duty":0.42,"pwm":0.42,"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":3600,"rssi":-55,"limits_clamped":false}` | 1 Hz |
 | `chamber/m{N}/fault` | `{"code": "OVERTEMP_ARRAY", "value": 62.3, "ts": ...}` | on event |
 
 ### 7.2 Pi → ESP32 (commands)
 
 | Topic | Payload | Effect |
 |---|---|---|
-| `chamber/m{N}/cmd/setpoint` | `{"target_c": 250.0}` or `{"pwm_pct": 35}` | Set PID setpoint or open-loop duty |
-| `chamber/m{N}/cmd/fan_in` | `{"on": true}` | Inlet fans: mix gases inside the chamber |
-| `chamber/m{N}/cmd/fan_out` | `{"on": true}` | Outlet fans: clear-up / discharge gases |
-| `chamber/m{N}/cmd/purge` | `{"duration_s": 60, "settle_s": 30}` | Run purge sequence |
-| `chamber/m{N}/cmd/stop` | `{}` | Immediate SAFE_OFF |
-| `chamber/m{N}/cmd/config` | `{"pid": {"kp": 5.0, "ki": 0.1, "kd": 0.0}, "limits": {...}}` | Update PID and safety limits |
+| `chamber/m{N}/cmd/heater` | `{"duty": 0.35}` | Open-loop duty. 0 cuts the heater (PWM 0, then relay 4 off). |
+| `chamber/m{N}/cmd/fan_in` | `{"on": true}` | Inlet fans. |
+| `chamber/m{N}/cmd/fan_out` | `{"on": true}` | Outlet fans. |
+| `chamber/m{N}/cmd/spare` | `{"on": false}` | Spare relay 1. |
+| `chamber/m{N}/cmd/heartbeat` | `{}` | Pi heartbeat. Also accepted on `chamber/all/cmd/heartbeat`. |
+| `chamber/m{N}/cmd/limits` | subset of `hard_temp_max_c`, `max_duty`, `max_heater_on_ms`, `heartbeat_timeout_ms`, `sensor_loss_timeout_ms` | Tighten hard limits. Looser values are clamped. |
+| `chamber/m{N}/cmd/reset_fault` | `{}` | Clear a latched overtemperature fault once the array is back under the limit. |
+| `chamber/m{N}/cmd/stop` | `{}` | Heater duty 0. Fans unchanged. |
 
 ### 7.3 Broadcast
 
 | Topic | Payload | Effect |
 |---|---|---|
-| `chamber/all/cmd/stop` | `{}` | All modules SAFE_OFF immediately. |
-| `chamber/all/cmd/purge` | `{...}` | All modules purge together. |
+| `chamber/all/cmd/stop` | `{}` | Heater duty 0 on every module. Fans unchanged. |
+| `chamber/all/cmd/heartbeat` | `{}` | Heartbeat for every module. |
 
 QoS: 1 for commands, 0 for telemetry. Retain flag set on `status` and last `setpoint`.
 
@@ -370,12 +363,14 @@ atmospheric-chamber/
 
 ## 11. Open decisions and notes
 
-- **Relay polarity.** The confirmed map assigns the four relay functions and does not say active-high or active-low. Chamber firmware keeps the previous fan convention (`RELAY_LEVEL_ON` = HIGH in `board_config.h`). The heater-board bench sketch assumes active-low. Neither is confirmed.
-- **Heater 24 V relay enable.** Relay 4 is the 24 V supply for the heater circuit. Firmware configures it as a digital output and holds it off, including in `Heater::cutoff()`. It does not turn that supply on when a setpoint or PWM command arrives.
-- **ESP32 variant mix.** The confirmed map is the 30-pin DevKit V1. 38-pin boards are still in stock and were not given a different map. Both PlatformIO envs compile `board_config.h`. A different module changes that file only.
+- **Who switches the fog machine.** Not decided.
+- **OCC camera / test software.** Not decided whether it syncs with Pi sessions.
+- **Safety numbers.** Every limit in `board_config.h` is a placeholder.
+- **Thermal fuse.** The series 85 °C fuse is still in the hardware notes. Whether it stays is not decided. The firmware does not read a fuse GPIO.
+- **ESP32 variant mix.** The confirmed map is the 30-pin DevKit V1. 38-pin boards were not given a different map. A different module changes `board_config.h` only.
 - **Cable reels:** 98 m, 36 m, 623 m shielded reels received from RS. Cross-section / core count needs to be checked on each label before assignment to heater distribution vs sensor buses.
 - **Aluminum mounting plate for UHP-200-24:** must be in place before sustained full-power operation, otherwise PSU derates significantly.
-- **Touch UI framework:** Qt (PyQt6 or PySide6) vs FastAPI + HTMX in a kiosk Chromium. No decision yet — recommend trying FastAPI + HTMX first because it allows remote monitoring from any browser on the lab LAN without extra work.
+- **Operator UI:** the Pi serves an HTML site. A PC is a browser on that site.
 - **Data logging format:** HDF5 with per-experiment files, metadata in attributes. CSV mirror for ad-hoc inspection. InfluxDB optional if we want live Grafana dashboards.
 
 ---

@@ -27,8 +27,8 @@ def ota(module_id: str) -> str:
 
 
 # --- Pi -> ESP32 (commands) --------------------------------------------------
-def cmd_setpoint(module_id: str) -> str:
-    return f"chamber/{module_id}/cmd/setpoint"
+def cmd_heater(module_id: str) -> str:
+    return f"chamber/{module_id}/cmd/heater"
 
 
 def cmd_fan_in(module_id: str) -> str:
@@ -41,16 +41,24 @@ def cmd_fan_out(module_id: str) -> str:
     return f"chamber/{module_id}/cmd/fan_out"
 
 
-def cmd_purge(module_id: str) -> str:
-    return f"chamber/{module_id}/cmd/purge"
+def cmd_spare(module_id: str) -> str:
+    return f"chamber/{module_id}/cmd/spare"
+
+
+def cmd_heartbeat(module_id: str) -> str:
+    return f"chamber/{module_id}/cmd/heartbeat"
+
+
+def cmd_limits(module_id: str) -> str:
+    return f"chamber/{module_id}/cmd/limits"
+
+
+def cmd_reset_fault(module_id: str) -> str:
+    return f"chamber/{module_id}/cmd/reset_fault"
 
 
 def cmd_stop(module_id: str) -> str:
     return f"chamber/{module_id}/cmd/stop"
-
-
-def cmd_config(module_id: str) -> str:
-    return f"chamber/{module_id}/cmd/config"
 
 
 def cmd_ota(module_id: str) -> str:
@@ -61,7 +69,7 @@ def cmd_ota(module_id: str) -> str:
 
 # --- Broadcast ---------------------------------------------------------------
 ALL_STOP = "chamber/all/cmd/stop"
-ALL_PURGE = "chamber/all/cmd/purge"
+ALL_HEARTBEAT = "chamber/all/cmd/heartbeat"
 
 # Subscription wildcard covering all telemetry from all modules.
 TELEMETRY_WILDCARD = "chamber/+/+"

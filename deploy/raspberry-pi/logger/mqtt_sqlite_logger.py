@@ -144,6 +144,14 @@ def rows_from_temps(module_id: str, topic: str, payload: dict, raw: str, recv: d
             raw,
         )
 
+    sensors = payload.get("sensors")
+    if isinstance(sensors, list):
+        rows = []
+        for i, item in enumerate(sensors):
+            if not isinstance(item, dict):
+                continue
+            rows.append(pack(i, str(item.get("rom") or "rom"), item.get("c")))
+        return rows
     rows = [pack(-1, "ctrl", payload.get("ctrl"))]
     for i, value in enumerate(array):
         rows.append(pack(i, "array", value))

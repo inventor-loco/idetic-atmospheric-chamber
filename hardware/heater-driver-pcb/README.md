@@ -96,9 +96,9 @@ put heater PWM on GPIO25; that pin is the inlet-fan relay.
 | Relay 4, 24 V heater supply | 27 | Header. Switches the 24 V supply for the heater circuit. |
 | 12 V gate-driver supply | — | MCP1407 VDD. Always on, not switched. |
 
-Relay coil polarity is not part of this map. The bench sketch in this folder
-assumes active-low. The chamber firmware assumes active-high. Neither was
-confirmed with the pin list.
+Relays are active-low. ON drives the pin to GND. The chamber firmware and the
+bench sketch both use that polarity. The OFF level is written before the pin
+becomes an output.
 
 ESP32 DevKit V1 footprint, as placed on the drawing (antenna end toward the
 screw terminal, USB end at the opposite edge):
@@ -434,7 +434,7 @@ What it does:
 | Item | Sketch value |
 |---|---|
 | Serial | 115200 baud |
-| Relays | GPIO33 spare, GPIO25 inlet fans, GPIO26 outlet fans, GPIO27 24 V heater supply, in that order (relay 1 is GPIO33). The sketch assumes active-low; that polarity is not confirmed. 1000 ms on, 300 ms pause. |
+| Relays | GPIO33 spare, GPIO25 inlet fans, GPIO26 outlet fans, GPIO27 24 V heater supply, in that order (relay 1 is GPIO33). Active-low, confirmed. 1000 ms on, 300 ms pause. |
 | 1-Wire | GPIO4. Scratchpad test pattern TH = 0x55, TL = 0xAA, config 0x7F (12-bit). Copy to EEPROM is off. |
 | PWM | GPIO23, 1 kHz, 8-bit (duty 0…255), LEDC channel 0 on core 2.x. Core 3 and later use `ledcAttach` / `ledcWrite` on the pin. |
 | Morse | Text `HAPPY 2027`. Unit 150 ms. Each mark uses a fresh random duty from 25 % to 100 %. PWM is left at 0 afterwards. |
@@ -590,9 +590,8 @@ Quoted from [`cad/heater_pcb_esp32_v3_report.txt`](cad/heater_pcb_esp32_v3_repor
   in the pin-map update.
 - **C2 value was not recorded.** The part is an electrolytic from 12 V to GND.
 - **J1–J4 are documentation names** on the labelled figure only.
-- **Relay polarity is not confirmed.** This folder's bench sketch assumes
-  active-low. `board_config.h` drives the same relays active-high, which is
-  the level the old fan output used. The confirmed pin map did not choose one.
+- **Relay polarity is active-low.** `board_config.h` and this sketch agree.
+  ON drives the pin to GND. OFF is written before `pinMode`.
 - **GPIO23 versus GPIO25 is resolved.** Heater PWM is GPIO23. GPIO25 is the
   inlet-fan relay, in this folder and in `board_config.h`.
 - **Bench sketch not run on the assembled board.** Compile check: 0 warnings

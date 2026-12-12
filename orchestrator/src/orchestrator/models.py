@@ -10,30 +10,36 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-State = Literal[
-    "IDLE", "HEATING", "STEADY_STATE", "PURGING",
-    "SETTLING", "READY", "SAFE_OFF", "FAULT",
-]
+State = Literal["OFF", "ON", "FAULT"]
+
+
+class RomTemp(BaseModel):
+    rom: str
+    c: float
 
 
 class Temps(BaseModel):
-    """`chamber/m{N}/temps` payload."""
+    """`chamber/m{N}/temps` payload. Every DS18B20, tagged by ROM."""
 
-    ctrl: float                       # heater control sensor, °C
-    array: list[float]                # 5-element vertical array, bottom→top, °C
-    ts: int                           # epoch seconds
+    sensors: list[RomTemp] = Field(default_factory=list)
+    ts: int
 
 
 class Status(BaseModel):
     """`chamber/m{N}/status` payload (retained)."""
 
     state: State
-    pwm: float = Field(ge=0.0, le=1.0)
-    fan_in: bool
-    fan_out: bool
+    duty: float = Field(ge=0.0, le=1.0, default=0.0)
+    pwm: float = Field(ge=0.0, le=1.0, default=0.0)
+    fan_in: bool = False
+    fan_out: bool = False
+    relay_spare: bool = False
+    relay_heater: bool = False
+    faults: list[str] = Field(default_factory=list)
     uptime_s: int
     rssi: int
-    fw: str | None = None   # running firmware version; confirms OTA result
+    fw: str | None = None
+    limits_clamped: bool = False
 
 
 class Fault(BaseModel):
@@ -45,9 +51,16 @@ class Fault(BaseModel):
 
 
 # --- Commands ----------------------------------------------------------------
-class Setpoint(BaseModel):
-    target_c: float | None = None
-    pwm_pct: float | None = None
+class HeaterCmd(BaseModel):
+    duty: float = Field(ge=0.0, le=1.0)
+
+
+class LimitsCmd(BaseModel):
+    hard_temp_max_c: float | None = None
+    max_duty: float | None = None
+    max_heater_on_ms: int | None = None
+    heartbeat_timeout_ms: int | None = None
+    sensor_loss_timeout_ms: int | None = None
 
 
 class FanCmd(BaseModel):
