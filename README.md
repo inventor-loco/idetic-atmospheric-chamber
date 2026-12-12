@@ -72,9 +72,17 @@ atmospheric-chamber/
 ├── deploy/
 │   └── raspberry-pi/        ← Node-RED flow, SQLite schema, settings, Pi MQTT logger
 ├── analysis/                ← Cn² / Rytov / calibration notebooks
-├── hardware/                ← KiCad, CAD, exported BOM
+├── hardware/                ← KiCad, CAD, BOM, heater-driver PCB
+│   └── heater-driver-pcb/   ← Path B board: tools, v3 CAD, photos, bench sketch
 └── tools/                   ← flashing, log replay, sensor calibration
 ```
+
+The built heater-driver board (Path B, 10–12 Dec 2026) is documented in
+[`hardware/heater-driver-pcb/`](hardware/heater-driver-pcb/README.md).
+Heater PWM on that board is GPIO23.
+[`PROJECT_SEED.md`](PROJECT_SEED.md) §4.5 and
+[`firmware/esp32-module/include/board_config.h`](firmware/esp32-module/include/board_config.h)
+still list GPIO 25.
 
 ### Firmware (ESP32 — the per-module MCU)
 `firmware/esp32-module/` is a PlatformIO + Arduino project. The control loop,

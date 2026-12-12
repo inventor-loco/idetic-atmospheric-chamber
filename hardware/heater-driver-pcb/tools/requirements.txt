@@ -1,0 +1,20 @@
+# Packages imported by make_copper_fill.py and make_esp32_template.py.
+# make_labels.py uses only the Python standard library.
+#
+# shapely>=2 is required: make_copper_fill.py calls
+# shapely.voronoi_polygons(..., ordered=True).
+# mapbox-earcut is what trimesh uses to extrude polygons into the STL
+# (the script header names it mapbox_earcut). The scripts do not import it
+# by name.
+#
+# Not a pip package: poppler's pdftocairo binary. make_copper_fill.py calls
+# it when the input is a PDF. make_esp32_template.py always calls it.
+# The v3 command in the README reads an SVG and does not need it.
+
+numpy
+shapely>=2
+ezdxf
+cairosvg
+svgelements
+trimesh
+mapbox-earcut

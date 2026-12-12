@@ -1,0 +1,156 @@
+SVG layers found: 01 board outline; 02 original artwork; 03 ESP32 pin markers + labels (reference); 04 ESP32 body outline (reference); 05 notes (outside board)
+Copper read from: 02 original artwork
+Source: esp32_template.svg   Board 40.0 x 80.0 mm   gap 0.6 mm   margin 0.5 mm
+Layout 34.02 x 73.07 mm kept as placed relative to board outline at (0.000, 0.000), outline 40.00 x 80.00 mm, true scale, fits=True
+Pads: 64 (5 big, 59 small); traces: 60 strokes, widths [1.0] mm; filled polygons: 1
+Drawn hole dia: small [np.float64(0.799), np.float64(0.8), np.float64(0.801)] mm, big [np.float64(0.799), np.float64(0.801)] mm; used: small 0.9, big 1.6
+Nets (connected components of the drawing): 37
+Holes square: 64/64 fully inside own copper; min copper left between hole and copper outer edge 0.043 mm
+Original artwork outside its own filled copper: worst 0.000000 mm^2 (should be 0)
+Connected pieces per net copper region: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1] (each must be 1)
+Minimum gap achieved between nets (fill): 0.5963 mm  (nets 13/14)
+Minimum gap over net pairs whose ORIGINAL spacing is >= gap: 0.5963 mm
+Closest original-drawing net pairs (mm): N14-N15: 0.631, N15-N17: 0.631, N6-N8: 0.631, N15-N26: 0.631, N8-N13: 0.632, N13-N14: 0.632
+No pair of original nets is closer than 0.6 mm.
+Copper area 2542.5 mm^2 of board 3200 mm^2: fill fraction 79.5 %
+Copper narrower than 0.3 mm (area of slivers): 1.988 mm^2
+
+Net inventory (coordinates in mm from board top-left, x right, y down):
+ N1: 7 pads (2 big, 5 small), original area 122.9 mm^2, fill area 421.9 mm^2
+      BIG  (6.03, 7.13)
+      BIG  (26.35, 7.13)
+      pad  (28.89, 12.21)
+      pad  (28.89, 14.76)
+      pad  (28.89, 17.30)
+      pad  (31.43, 17.30)
+      pad  (33.97, 73.18)
+ N2: 3 pads (1 big, 2 small), original area 71.7 mm^2, fill area 301.5 mm^2
+      BIG  (11.11, 7.13)
+      pad  (11.11, 12.21)
+      pad  (33.97, 65.56)
+ N3: 3 pads (1 big, 2 small), original area 12.5 mm^2, fill area 64.9 mm^2
+      BIG  (16.19, 7.13)
+      pad  (16.19, 12.21)
+      pad  (16.19, 17.30)
+ N4: 4 pads (1 big, 3 small), original area 12.5 mm^2, fill area 57.8 mm^2
+      BIG  (21.27, 7.13)
+      pad  (21.27, 12.21)
+      pad  (21.27, 14.76)
+      pad  (21.27, 17.30)
+ N5: 3 pads (0 big, 3 small), original area 32.4 mm^2, fill area 273.2 mm^2
+      pad  (31.43, 7.14)
+      pad  (36.51, 7.14)
+      pad  (31.43, 32.54)
+ N6: 3 pads (0 big, 3 small), original area 73.5 mm^2, fill area 336.7 mm^2
+      pad  (3.49, 17.30)
+      pad  (3.49, 22.38)
+      pad  (33.97, 75.71)
+ N7: 3 pads (0 big, 3 small), original area 17.5 mm^2, fill area 49.2 mm^2
+      pad  (23.81, 17.30)
+      pad  (26.35, 17.30)
+      pad  (31.43, 19.84)
+ N8: 2 pads (0 big, 2 small), original area 49.6 mm^2, fill area 118.7 mm^2
+      pad  (3.49, 24.91)
+      pad  (8.57, 63.01)
+ N9: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 25.4 mm^2
+      pad  (21.27, 24.91)
+ N10: 3 pads (0 big, 3 small), original area 20.4 mm^2, fill area 115.9 mm^2
+      pad  (23.81, 24.91)
+      pad  (23.81, 30.00)
+      pad  (33.97, 40.16)
+ N11: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 6.4 mm^2
+      pad  (26.35, 24.91)
+ N12: 2 pads (0 big, 2 small), original area 6.0 mm^2, fill area 29.3 mm^2
+      pad  (28.89, 24.91)
+      pad  (28.89, 30.00)
+ N13: 2 pads (0 big, 2 small), original area 42.4 mm^2, fill area 67.7 mm^2
+      pad  (3.49, 27.46)
+      pad  (8.57, 60.48)
+ N14: 2 pads (0 big, 2 small), original area 35.2 mm^2, fill area 59.1 mm^2
+      pad  (3.49, 30.00)
+      pad  (8.57, 57.94)
+ N15: 2 pads (0 big, 2 small), original area 28.0 mm^2, fill area 55.9 mm^2
+      pad  (3.49, 32.54)
+      pad  (8.57, 55.40)
+ N16: 2 pads (0 big, 2 small), original area 41.1 mm^2, fill area 236.6 mm^2
+      pad  (3.49, 35.08)
+      pad  (8.57, 73.18)
+ N17: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 4.7 mm^2
+      pad  (8.57, 40.16)
+ N18: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 5.3 mm^2
+      pad  (8.57, 42.70)
+ N19: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.5 mm^2
+      pad  (33.97, 42.70)
+ N20: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 5.3 mm^2
+      pad  (8.57, 45.24)
+ N21: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.7 mm^2
+      pad  (33.97, 45.24)
+ N22: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 5.3 mm^2
+      pad  (8.57, 47.78)
+ N23: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.7 mm^2
+      pad  (33.97, 47.78)
+ N24: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 5.3 mm^2
+      pad  (8.57, 50.32)
+ N25: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.7 mm^2
+      pad  (33.97, 50.32)
+ N26: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 4.6 mm^2
+      pad  (8.57, 52.86)
+ N27: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.7 mm^2
+      pad  (33.97, 52.86)
+ N28: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.7 mm^2
+      pad  (33.97, 55.40)
+ N29: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 16.7 mm^2
+      pad  (33.97, 57.94)
+ N30: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 15.4 mm^2
+      pad  (33.97, 60.48)
+ N31: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 13.2 mm^2
+      pad  (33.97, 63.02)
+ N32: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 13.1 mm^2
+      pad  (8.57, 65.56)
+ N33: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 14.8 mm^2
+      pad  (8.57, 68.10)
+ N34: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 13.7 mm^2
+      pad  (33.97, 68.10)
+ N35: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 14.0 mm^2
+      pad  (8.57, 70.64)
+ N36: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 13.2 mm^2
+      pad  (33.97, 70.64)
+ N37: 1 pads (0 big, 1 small), original area 0.9 mm^2, fill area 77.8 mm^2
+      pad  (8.57, 75.72)
+ Filled rectangle 1.86 x 1.88 mm at (25.07,18.63) is part of net(s) [7]
+DXF: copper 37 closed polylines, 732 vertices total (tol 0.03 mm), min gap after simplify 0.572 mm; holes 64 circles
+
+heater_pcb_esp32_v3_fill.stl: 10908 faces, bbox [40.0, 80.0, 1.9] mm, watertight=True
+heater_pcb_esp32_v3_channels.stl: 9948 faces, bbox [40.0, 80.0, 1.9] mm, watertight=True
+
+ESP32 DevKit V1 pins (footprint implied by the layout: cols x 8.57 / 33.97, pin 1 y 40.155):
+  L1  EN        (8.57, 40.155)  net N17   nearest other net N15 at 0.153 mm (pad edge)
+  L2  VP(36)    (8.57, 42.695)  net N18   nearest other net N15 at 0.897 mm (pad edge)
+  L3  VN(39)    (8.57, 45.235)  net N20   nearest other net N15 at 0.897 mm (pad edge)
+  L4  D34       (8.57, 47.775)  net N22   nearest other net N15 at 0.897 mm (pad edge)
+  L5  D35       (8.57, 50.315)  net N24   nearest other net N15 at 0.897 mm (pad edge)
+  L6  D32       (8.57, 52.855)  net N26   nearest other net N15 at 0.153 mm (pad edge)
+  L7  D33       (8.57, 55.395)  net N15   nearest other net N14 at 0.153 mm (pad edge)
+  L8  D25       (8.57, 57.935)  net N14   nearest other net N13 at 0.154 mm (pad edge)
+  L9  D26       (8.57, 60.475)  net N13   nearest other net N8 at 0.153 mm (pad edge)
+  L10 D27       (8.57, 63.015)  net N8   nearest other net N13 at 0.896 mm (pad edge)
+  L11 D14       (8.57, 65.555)  net N32   nearest other net N8 at 0.896 mm (pad edge)
+  L12 D12       (8.57, 68.095)  net N33   nearest other net N32 at 0.927 mm (pad edge)
+  L13 D13       (8.57, 70.635)  net N35   nearest other net N16 at 0.153 mm (pad edge)
+  L14 GND       (8.57, 73.175)  net N16   nearest other net N35 at 0.927 mm (pad edge)
+  L15 VIN       (8.57, 75.715)  net N37   nearest other net N16 at 0.896 mm (pad edge)
+  R1  D23       (33.97, 40.155)  net N10   nearest other net N19 at 0.927 mm (pad edge)
+  R2  D22       (33.97, 42.695)  net N19   nearest other net N10 at 0.897 mm (pad edge)
+  R3  TX0       (33.97, 45.235)  net N21   nearest other net N19 at 0.927 mm (pad edge)
+  R4  RX0       (33.97, 47.775)  net N23   nearest other net N21 at 0.927 mm (pad edge)
+  R5  D21       (33.97, 50.315)  net N25   nearest other net N23 at 0.927 mm (pad edge)
+  R6  D19       (33.97, 52.855)  net N27   nearest other net N25 at 0.927 mm (pad edge)
+  R7  D18       (33.97, 55.395)  net N28   nearest other net N27 at 0.927 mm (pad edge)
+  R8  D5        (33.97, 57.935)  net N29   nearest other net N28 at 0.927 mm (pad edge)
+  R9  TX2(17)   (33.97, 60.475)  net N30   nearest other net N29 at 0.927 mm (pad edge)
+  R10 RX2(16)   (33.97, 63.015)  net N31   nearest other net N2 at 0.897 mm (pad edge)
+  R11 D4        (33.97, 65.555)  net N2   nearest other net N31 at 0.927 mm (pad edge)
+  R12 D2        (33.97, 68.095)  net N34   nearest other net N2 at 0.897 mm (pad edge)
+  R13 D15       (33.97, 70.635)  net N36   nearest other net N1 at 0.898 mm (pad edge)
+  R14 GND       (33.97, 73.175)  net N1   nearest other net N6 at 0.898 mm (pad edge)
+  R15 3V3       (33.97, 75.715)  net N6   nearest other net N1 at 0.896 mm (pad edge)
