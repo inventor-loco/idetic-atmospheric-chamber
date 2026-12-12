@@ -3,6 +3,11 @@
 Detail in [`PROJECT_SEED.md` §5](../PROJECT_SEED.md). Code:
 [`firmware/esp32-module/`](../firmware/esp32-module/).
 
+The sections below describe the single-loop firmware in that tree.
+A planned FreeRTOS split for the as-built heater-driver board (GPIO23 PWM,
+four relays, heater sequencing) is in
+[`firmware/esp32-module/docs/ARCHITECTURE.md`](../firmware/esp32-module/docs/ARCHITECTURE.md).
+
 ## Stack
 PlatformIO + Arduino framework. Libraries: `OneWire` + `DallasTemperature`,
 `PubSubClient`, `ArduinoJson`, built-in `LEDC` + WiFi.
