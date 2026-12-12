@@ -20,21 +20,21 @@ sketch also names the module ESP32-WROOM). The MCP1407 is the 6 A gate driver
 in DIP-8. The IRFZ44(N) switches the 24 V NiChrome rail (about 8 A). The MOSFET
 is entirely off the PCB: the high-current wires solder directly to its leads.
 The control box supplies 5 V (ESP32), 12 V, and 24 V. The supply grounds are
-joined off the board.
+joined off the board. Whether the chamber module's ESP32 is fed from that 5 V
+or from the 12 V rail is still open in [`PROJECT_SEED.md`](../../PROJECT_SEED.md) §11.
 
-**Heater PWM on this board is GPIO23** (pin map of 11 Dec 2026). Older project
-documents still assign heater PWM to GPIO 25 and were left unchanged:
-
-- [`PROJECT_SEED.md`](../../PROJECT_SEED.md) §4.5
-- [`firmware/esp32-module/include/board_config.h`](../../firmware/esp32-module/include/board_config.h)
-  (`pins::HEATER_PWM`)
-- [`docs/03-electrical-design.md`](../../docs/03-electrical-design.md), which
-  points at those two
+**This board uses the confirmed ESP32 DevKit V1 (30-pin) pin map.** Firmware
+GPIO numbers live only in
+[`firmware/esp32-module/include/board_config.h`](../../firmware/esp32-module/include/board_config.h)
+([`PROJECT_SEED.md`](../../PROJECT_SEED.md) §4.5 is the same map). A different
+ESP32 module may need different wiring; change that header only. Heater PWM
+is GPIO23. GPIO25 is the inlet-fan relay, not the PWM pin. The 12 V rail that
+feeds the MCP1407 is always on and is not switched.
 
 ## Contents
 
 - [Block diagram](#block-diagram)
-- [Pin map (11 Dec 2026)](#pin-map-11-dec-2026)
+- [Pin map (ESP32 DevKit V1)](#pin-map-esp32-devkit-v1)
 - [Bill of materials](#bill-of-materials)
 - [Design flow](#design-flow)
 - [Regenerating the layout](#regenerating-the-layout)
@@ -51,11 +51,11 @@ documents still assign heater PWM to GPIO 25 and were left unchanged:
 ```mermaid
 flowchart LR
   ESP["ESP32 DevKit V1<br/>30-pin, USB-C, CP2102"]
-  DRV["MCP1407<br/>VDD = 12 V"]
+  DRV["MCP1407<br/>VDD = 12 V, always on"]
   FET["IRFZ44(N)<br/>off-board, low-side"]
   HEAT["NiChrome rail<br/>24 V, about 8 A"]
-  OW["DS18B20 bus<br/>GPIO4"]
-  REL["4-relay header<br/>GPIO33, 25, 26, 27"]
+  OW["DS18B20 bus<br/>GPIO4, 4.7 kΩ to 3V3"]
+  REL["Relays<br/>33 spare · 25 inlet<br/>26 outlet · 27 heater 24 V"]
   ESP -->|"GPIO23 PWM"| DRV
   DRV -->|"R4, 10 ohm"| FET
   FET --> HEAT
@@ -68,8 +68,8 @@ Supplies from the control box, and the passives around the driver:
 | Supply / net | Where it goes |
 |---|---|
 | 5 V | ESP32 |
-| 12 V | MCP1407 VDD, decoupled by C2 (electrolytic; value not recorded) |
-| 24 V | NiChrome rail, switched by the off-board IRFZ44(N) |
+| 12 V | MCP1407 VDD, always on (not switched), decoupled by C2 (electrolytic; value not recorded) |
+| 24 V | NiChrome rail, low-side switched by the off-board IRFZ44(N). Relay 4 (GPIO27) switches this supply. |
 | Common ground | Joined off the board, between the supplies |
 
 R2 (10 kΩ) pulls the MCP1407 input down to GND. R3 (10 kΩ) pulls the MOSFET
@@ -77,16 +77,24 @@ gate down to GND, so the heater is off when GPIO23 is not driving. R4 (10 Ω)
 sits between the driver output and the gate. R1 (4.7 kΩ) pulls the DS18B20
 DATA line up to 3V3.
 
-## Pin map (11 Dec 2026)
+## Pin map (ESP32 DevKit V1)
 
-This map replaced an earlier one in which heater PWM was GPIO25. See the note
-at the top of this file.
+Confirmed module wiring. Same numbers as `board_config.h`. An earlier draft
+put heater PWM on GPIO25; that pin is the inlet-fan relay.
 
 | Function | GPIO | Connection on this board |
 |---|---|---|
-| Heater PWM | 23 | MCP1407 pin 2 (IN). R2 pulls this node down to MCP1407 pin 4 (GND). |
-| DS18B20 1-Wire | 4 | DATA on the sensor terminal. R1 pulls DATA up to 3V3. |
-| 4-relay board | 33, 25, 26, 27 | Header with 3.3 V on the top pin and GND on the bottom pin. |
+| Heater PWM (LEDC) | 23 | MCP1407 pin 2 (IN), then the IRFZ44 low-side MOSFET on the 24 V NiChrome rail. R2 pulls this node down to MCP1407 pin 4 (GND). |
+| DS18B20 1-Wire | 4 | DATA on the sensor terminal. R1 is 4.7 kΩ to 3V3. |
+| Relay 1, spare | 33 | Header. Unused. Digital output. |
+| Relay 2, inlet fans | 25 | Header. Digital output, not LEDC. |
+| Relay 3, outlet fans | 26 | Header. Digital output. |
+| Relay 4, 24 V heater supply | 27 | Header. Switches the 24 V supply for the heater circuit. |
+| 12 V gate-driver supply | — | MCP1407 VDD. Always on, not switched. |
+
+Relay coil polarity is not part of this map. The bench sketch in this folder
+assumes active-low. The chamber firmware assumes active-high. Neither was
+confirmed with the pin list.
 
 ESP32 DevKit V1 footprint, as placed on the drawing (antenna end toward the
 screw terminal, USB end at the opposite edge):
@@ -106,8 +114,9 @@ The 5-way screw terminal is split by the copper, not by a second connector:
 | 2 on the right | 12 V input, GND | J2-1, J2-2 |
 | 1 separate pin | Gate output to the IRFZ44 gate | J4 |
 
-Relay header, top to bottom, as labelled: 3V3, GPIO27, GPIO26, GPIO25, GPIO33,
-GND (J3). A blue wire on the labelled figure jumps ESP32 3V3 to J1-3 (3V3),
+Relay header, top to bottom, as labelled: 3V3, GPIO27 (relay 4, 24 V heater
+supply), GPIO26 (relay 3, outlet fans), GPIO25 (relay 2, inlet fans), GPIO33
+(relay 1, spare), GND (J3). A blue wire on the labelled figure jumps ESP32 3V3 to J1-3 (3V3),
 and the left-row ESP32 GND is labelled as wired to J3 pin 6.
 
 **J1, J2, J3, and J4 were assigned for this documentation only.** They are not
@@ -146,7 +155,7 @@ table was inferred from resistor colour bands.
 | — | ESP32 DevKit V1 | 30-pin, USB-C, CP2102 | Controller. 5 V from the control box. |
 | IC1 | MCP1407 | DIP-8, 6 A gate driver | VDD = 12 V. Input is GPIO23. |
 | — | IRFZ44(N) | Low-side MOSFET, off-board | Switches the 24 V NiChrome rail (about 8 A). Leads take the 8 A wires directly. |
-| R1 | Resistor | 4.7 kΩ | DS18B20 pull-up, DATA to 3V3. Final value still to be chosen for cable-length stability. |
+| R1 | Resistor | 4.7 kΩ | DS18B20 pull-up, DATA to 3V3. Confirmed value. |
 | R2 | Resistor | 10 kΩ | Pull-down from the GPIO23 / MCP1407 pin 2 node to pin 4 (GND). |
 | R3 | Resistor | 10 kΩ | Gate-to-GND pull-down. |
 | R4 | Resistor | 10 Ω | Series resistor between the driver output and the gate. |
@@ -397,7 +406,7 @@ Connector names J1–J4, the resistor callouts (R1 4.7 kΩ, R2 10 kΩ, R3 10 kΩ
 R4 10 Ω), and "C2 (electrolytic), value not shown" all come from that figure.
 IC1 pin roles on the figure are marked as inferred from the traces; the
 built-board check that the duplicate MCP1407 pins are joined is in the
-[pin map](#pin-map-11-dec-2026).
+[pin map](#pin-map-esp32-devkit-v1).
 
 ![Hand-drawn nets plus the ESP32 DevKit V1 footprint. This SVG is the fill script's input.](figures/esp32_template.png)
 
@@ -421,7 +430,7 @@ What it does:
 | Item | Sketch value |
 |---|---|
 | Serial | 115200 baud |
-| Relays | GPIO 33, 25, 26, 27, in that order (relay 1 is GPIO33). Active-low. 1000 ms on, 300 ms pause. |
+| Relays | GPIO33 spare, GPIO25 inlet fans, GPIO26 outlet fans, GPIO27 24 V heater supply, in that order (relay 1 is GPIO33). The sketch assumes active-low; that polarity is not confirmed. 1000 ms on, 300 ms pause. |
 | 1-Wire | GPIO4. Scratchpad test pattern TH = 0x55, TL = 0xAA, config 0x7F (12-bit). Copy to EEPROM is off. |
 | PWM | GPIO23, 1 kHz, 8-bit (duty 0…255), LEDC channel 0 on core 2.x. Core 3 and later use `ledcAttach` / `ledcWrite` on the pin. |
 | Morse | Text `HAPPY 2027`. Unit 150 ms. Each mark uses a fresh random duty from 25 % to 100 %. PWM is left at 0 afterwards. |
@@ -520,9 +529,10 @@ temperature of 85.0 °C with raw scratchpad word 0x0550 is annotated
 `(85.0 C = power-on default: conversion not done?)`. Parasite-powered devices
 print `PARASITE power` instead of `external power (normal)`.
 
-The relay sweep order (GPIO33, then 25, then 26, then 27) is the sketch order.
-It is not top-to-bottom on the header. Top-to-bottom on the labelled header
-is 3V3, GPIO27, GPIO26, GPIO25, GPIO33, GND.
+The relay sweep order (GPIO33 spare, then GPIO25 inlet, then GPIO26 outlet,
+then GPIO27 heater 24 V) is the sketch order. It is not top-to-bottom on the
+header. Top-to-bottom on the labelled header is 3V3, GPIO27, GPIO26, GPIO25,
+GPIO33, GND.
 
 ## Design-iteration log
 
@@ -571,15 +581,16 @@ Quoted from [`cad/heater_pcb_esp32_v3_report.txt`](cad/heater_pcb_esp32_v3_repor
   current is still pending. The 9 Dec 2026 Path B check used a 24 V LED strip
   (4.8 W/m) at low current; the MOSFET stayed cool in that condition. There is
   no case-temperature measurement at about 8 A.
-- **R1 versus cable length.** 4.7 kΩ is fitted. The value still has to be
-  chosen so the 1-Wire bus stays stable on the cable length actually used.
+- **R1 versus cable length.** 4.7 kΩ to 3V3 is the confirmed pull-up and the
+  value fitted. Margin on the cable length actually used was not re-measured
+  in the pin-map update.
 - **C2 value was not recorded.** The part is an electrolytic from 12 V to GND.
 - **J1–J4 are documentation names** on the labelled figure only.
-- **GPIO23 versus GPIO25.** This board and
-  [`heater_board_test.ino`](firmware/heater_board_test/heater_board_test.ino)
-  use GPIO23 for heater PWM. `PROJECT_SEED.md` §4.5 and
-  `firmware/esp32-module/include/board_config.h` still say GPIO 25. Those files
-  were not changed when this folder was added.
+- **Relay polarity is not confirmed.** This folder's bench sketch assumes
+  active-low. `board_config.h` drives the same relays active-high, which is
+  the level the old fan output used. The confirmed pin map did not choose one.
+- **GPIO23 versus GPIO25 is resolved.** Heater PWM is GPIO23. GPIO25 is the
+  inlet-fan relay, in this folder and in `board_config.h`.
 - **Bench sketch not run on the assembled board.** Compile check: 0 warnings
   on ESP32 Arduino core 4.0.0 and 2.0.17. Core 3.x was not compiled in that
   check.

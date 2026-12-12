@@ -53,7 +53,7 @@ y los ventiladores no se cablean en estas prácticas.
 
 | Pieza | Dónde está nombrada | Uso en las prácticas |
 |---|---|---|
-| ESP32-DEV-38P o ESP32-DEV-30P (Seeit) | `PROJECT_SEED.md` §3.1, `firmware/esp32-module` env `esp32dev_38p` | Una placa por grupo. El binario es el mismo: los GPIO usados están en las dos. |
+| ESP32-DEV-38P o ESP32-DEV-30P (Seeit) | `PROJECT_SEED.md` §3.1, `firmware/esp32-module` env `esp32dev_30p` (DevKit V1 confirmado) o `esp32dev_38p` | Una placa por grupo. El cableado confirmado del módulo es el DevKit V1 de 30 pines. Estas prácticas no usan el PWM ni los relés. |
 | Sensor de gas analógico (el enunciado antiguo dice MQ-135 o equivalente) | `docs/Practica_Laboratorio_IoT_MQTT.doc` | Prácticas 1, 2 y 5. No está en el BOM de la cámara. |
 | DFRobot DFR0198 (DS18B20 estanco) | `PROJECT_SEED.md` §3.1 | Sonda de control, bus GPIO 4. El pedido de la cámara es de 6 unidades en total, no una por estudiante. |
 | DS18B20 desnudo | `PROJECT_SEED.md` §3.2, «still to source» | Array vertical, bus GPIO 5. En la cámara son 5 por módulo. |
@@ -62,10 +62,19 @@ y los ventiladores no se cablean en estas prácticas.
 | Protoboard, cables puente, cable USB | Enunciado antiguo | Todas. |
 | Raspberry Pi 5, u otro PC con Mosquitto | `PROJECT_SEED.md` §3.1 (la cámara tiene dos Pi 5) | Broker de clase. No usar el broker del orquestador. |
 
-El mapa de pines de la cámara está en
-[`firmware/esp32-module/include/board_config.h`](../../firmware/esp32-module/include/board_config.h):
-GPIO 34 (ADC, solo entrada), GPIO 2 (LED de la placa), GPIO 4 (1-Wire de
-control), GPIO 5 (1-Wire del array). Estas prácticas usan esos mismos GPIO.
+El mapa confirmado del módulo (ESP32 DevKit V1) está en
+[`firmware/esp32-module/include/board_config.h`](../../firmware/esp32-module/include/board_config.h)
+y en `PROJECT_SEED.md` §4.5: PWM del calentador en GPIO 23, relé 1 (spare) en
+GPIO 33, ventiladores de entrada en GPIO 25, ventiladores de salida en
+GPIO 26, alimentación de 24 V del calentador en GPIO 27, bus DS18B20 en
+GPIO 4 (pull-up 4,7 kΩ a 3V3). El carril de 12 V del driver de puerta está
+siempre encendido. Otro módulo ESP32 puede necesitar otro cableado; los
+números están solo en ese header.
+
+Estas prácticas usan el subconjunto que sigue en ese mismo header: GPIO 34
+(ADC, solo entrada), GPIO 2 (LED de la placa), GPIO 4 (1-Wire de control),
+GPIO 5 (1-Wire del array; ese bus no entró en el mapa confirmado y se dejó
+igual). No cablean el PWM ni los relés.
 
 ## Credenciales
 

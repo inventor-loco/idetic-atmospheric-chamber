@@ -51,7 +51,7 @@
 <text x="160.00" y="118.40" font-size="2.25">5 top-right: GND</text>
 <text x="160.00" y="121.30" font-size="2.25">6, 7 top-middle: tied together,</text>
 <text x="160.00" y="124.20" font-size="2.25">    driver output to top of R4</text>
-<text x="160.00" y="127.10" font-size="2.25">8 top-left: 12 V (driver supply)</text>
+<text x="160.00" y="127.10" font-size="2.25">8 top-left: 12 V always on (driver)</text>
 <polyline points="159.00,134.90 152.00,134.90 152.00,72.48 105.40,72.48" fill="none" stroke="#5a2d82" stroke-width="0.25"/>
 <circle cx="105.40" cy="72.48" r="0.45" fill="#5a2d82"/>
 <text x="160.00" y="132.50" font-size="2.5" text-anchor="start" class="b" fill="#5a2d82">R2 10 kΩ</text>
@@ -73,9 +73,9 @@
 <polyline points="75.00,47.55 90.16,54.70" fill="none" stroke="#0b6e2e" stroke-width="0.25"/>
 <circle cx="90.16" cy="54.70" r="0.45" fill="#0b6e2e"/>
 <text x="74.00" y="43.50" font-size="2.5" text-anchor="end" class="b" fill="#0b6e2e">R1 4.7 kΩ</text>
-<text x="74.00" y="46.80" font-size="2.5" text-anchor="end" fill="#0b6e2e">DS18B20 pull-up (final value</text>
-<text x="74.00" y="50.10" font-size="2.5" text-anchor="end" fill="#0b6e2e">depends on cable length),</text>
-<text x="74.00" y="53.40" font-size="2.5" text-anchor="end" fill="#0b6e2e">DATA to 3V3</text>
+<text x="74.00" y="46.80" font-size="2.5" text-anchor="end" fill="#0b6e2e">DS18B20 pull-up to 3V3</text>
+<text x="74.00" y="50.10" font-size="2.5" text-anchor="end" fill="#0b6e2e">4.7 kΩ, confirmed,</text>
+<text x="74.00" y="53.40" font-size="2.5" text-anchor="end" fill="#0b6e2e">DATA (GPIO4)</text>
 <polyline points="75.00,58.05 88.90,59.78" fill="none" stroke="#0000b0" stroke-width="0.25"/>
 <circle cx="88.90" cy="59.78" r="0.45" fill="#0000b0"/>
 <text x="74.00" y="57.30" font-size="2.5" text-anchor="end" class="b" fill="#0000b0">Blue wire: 3V3 jumper</text>
@@ -85,16 +85,16 @@
 <text x="74.00" y="65.71" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 1 (top): 3V3</text>
 <polyline points="75.00,67.40 81.14,67.40" fill="none" stroke="#1f3fa8" stroke-width="0.25"/>
 <circle cx="81.14" cy="67.40" r="0.45" fill="#1f3fa8"/>
-<text x="74.00" y="68.25" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 2: GPIO27</text>
+<text x="74.00" y="68.25" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 2: GPIO27 r4 24V</text>
 <polyline points="75.00,69.94 81.14,69.94" fill="none" stroke="#1f3fa8" stroke-width="0.25"/>
 <circle cx="81.14" cy="69.94" r="0.45" fill="#1f3fa8"/>
-<text x="74.00" y="70.79" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 3: GPIO26</text>
+<text x="74.00" y="70.79" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 3: GPIO26 r3 outlet</text>
 <polyline points="75.00,72.48 81.14,72.48" fill="none" stroke="#1f3fa8" stroke-width="0.25"/>
 <circle cx="81.14" cy="72.48" r="0.45" fill="#1f3fa8"/>
-<text x="74.00" y="73.33" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 4: GPIO25</text>
+<text x="74.00" y="73.33" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 4: GPIO25 r2 inlet</text>
 <polyline points="75.00,75.02 81.14,75.02" fill="none" stroke="#1f3fa8" stroke-width="0.25"/>
 <circle cx="81.14" cy="75.02" r="0.45" fill="#1f3fa8"/>
-<text x="74.00" y="75.87" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 5: GPIO33</text>
+<text x="74.00" y="75.87" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 5: GPIO33 r1 spare</text>
 <polyline points="75.00,77.56 81.14,77.56" fill="none" stroke="#1f3fa8" stroke-width="0.25"/>
 <circle cx="81.14" cy="77.56" r="0.45" fill="#1f3fa8"/>
 <text x="74.00" y="78.41" font-size="2.4" text-anchor="end" class="b" fill="#1f3fa8">J3 pin 6 (bottom): GND</text>
@@ -105,12 +105,12 @@
 <text x="88.00" y="125.34" font-size="2.6" text-anchor="middle" class="b" fill="#333333">ESP32 DevKit V1</text>
 <rect x="6" y="165.5" width="224" height="20" fill="#f6f6f6" stroke="#999" stroke-width="0.2"/>
 <text x="8.00" y="170.00" font-size="2.8" text-anchor="start" class="b" fill="#111">Connectors</text>
-<text x="8.00" y="174.20" font-size="2.3" text-anchor="start" class="b" fill="#0b6e2e">J1 Temp. sensors (DS18B20 array), 3 pins, left to right:</text>
+<text x="8.00" y="174.20" font-size="2.3" text-anchor="start" class="b" fill="#0b6e2e">J1 DS18B20 1-Wire bus, 3 pins, left to right:</text>
 <text x="8.00" y="177.50" font-size="2.3" text-anchor="start" fill="#0b6e2e">pin 1 GND · pin 2 DATA (GPIO4) · pin 3 3V3</text>
-<text x="86.00" y="174.20" font-size="2.3" text-anchor="start" class="b" fill="#b00020">J2 12 V DC input, 2 pins:</text>
+<text x="86.00" y="174.20" font-size="2.3" text-anchor="start" class="b" fill="#b00020">J2 12 V gate driver, always on:</text>
 <text x="86.00" y="177.50" font-size="2.3" text-anchor="start" fill="#b00020">pin 1 (left) 12 V · pin 2 (right) GND</text>
 <text x="136.00" y="174.20" font-size="2.3" text-anchor="start" class="b" fill="#8a4b00">J4 Gate output, 1 pin:</text>
 <text x="136.00" y="177.50" font-size="2.3" text-anchor="start" fill="#8a4b00">to IRFZ44 gate (MOSFET off-board)</text>
-<text x="8.00" y="181.00" font-size="2.3" text-anchor="start" class="b" fill="#1f3fa8">J3 Relay header, 6 pins, top to bottom: 3V3 · GPIO27 · GPIO26 · GPIO25 · GPIO33 · GND</text>
-<text x="8.00" y="184.30" font-size="2.3" text-anchor="start" class="b" fill="#5a2d82">Resistors: R1 4.7 kΩ (pull-up, final value depends on cable length) · R2 10 kΩ · R3 10 kΩ · R4 10 Ω</text>
+<text x="8.00" y="181.00" font-size="2.3" text-anchor="start" class="b" fill="#1f3fa8">J3 top to bottom: 3V3 · GPIO27 r4 24V heater · GPIO26 r3 outlet · GPIO25 r2 inlet · GPIO33 r1 spare · GND</text>
+<text x="8.00" y="184.30" font-size="2.3" text-anchor="start" class="b" fill="#5a2d82">Resistors: R1 4.7 kΩ pull-up to 3V3 (confirmed) · R2 10 kΩ · R3 10 kΩ · R4 10 Ω</text>
 </svg>

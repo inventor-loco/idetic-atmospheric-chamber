@@ -1,27 +1,37 @@
 # 03 — Per-module Electrical Design
 
-Full detail in [`PROJECT_SEED.md` §4](../PROJECT_SEED.md). Summary:
+Full detail in [`PROJECT_SEED.md` §4](../PROJECT_SEED.md). GPIO numbers for the
+firmware live only in
+[`firmware/esp32-module/include/board_config.h`](../firmware/esp32-module/include/board_config.h).
+This page matches that file.
+
+The map is the **ESP32 DevKit V1 (30-pin)** wiring. A different ESP32 module
+may need different pins; change `board_config.h` only.
 
 ## Power rails
-- **24 V (UHP-200-24):** heater only, up to 8.4 A. Inline 10 A fuse + 85 °C thermal fuse on the heater leg.
-- **12 V (TXN 35-112):** ESP32 + 2 fans (~0.56 A). Comfortable headroom.
-- Rails **share GND** (star-tied per module) so the MOSFET gate references correctly.
+- **24 V (UHP-200-24):** heater circuit. Relay 4 (GPIO 27) switches this supply. Inline 10 A fuse + 85 °C thermal fuse on the heater leg.
+- **12 V (TXN 35-112):** MCP1407 gate-driver supply. This rail is always on. It is not switched.
+- Rails **share GND** (star-tied per module) so the MOSFET source and the ESP32 agree.
 
-## Heater drive — two candidate paths (decide on the bench)
-- **Path A (simple):** ESP32 GPIO → 100 Ω → gate of IRLB8721, 10 kΩ pulldown, direct 3.3 V drive.
-- **Path B (robust):** ESP32 → MCP1407 gate driver (12 V) → IRFZ44N. Cooler MOSFET, one extra IC.
-- **Rule:** ship Path A if MOSFET case stays < 70 °C at 8 A continuous with a clip-on heatsink; else Path B.
+## Heater drive (confirmed)
+GPIO 23 LEDC PWM → MCP1407 (VDD = 12 V, always on) → IRFZ44 low-side MOSFET on the 24 V NiChrome rail.
 
-## Fan drive
-MOSFET (IRLB8721, flyback diode per fan), abstracted in firmware so the
-TTL-RELAY04 board is a drop-in fallback.
+Path A (IRLB8721, 100 Ω, direct 3.3 V gate drive) was purchased and is not this wiring.
+
+## Relays
+Digital outputs. GPIO 25 is the inlet-fan relay, not the heater PWM pin.
+
+| Relay | GPIO | Function |
+|---|---|---|
+| 1 | 33 | Unused / spare |
+| 2 | 25 | Inlet fans |
+| 3 | 26 | Outlet fans |
+| 4 | 27 | 24 V supply for the heater circuit |
+
+Coil polarity was not in the confirmed map. See [`PROJECT_SEED.md` §11](../PROJECT_SEED.md).
 
 ## Sensors
-- 1× DFR0198 on the heater control bus (GPIO 4).
-- 5× bare DS18B20 vertical array on a separate bus (GPIO 5), 4.7 kΩ pullup, ~10 cm spacing.
-
-ESP32 pin map: see [`PROJECT_SEED.md` §4.5](../PROJECT_SEED.md) and the
-authoritative copy in
-[`firmware/esp32-module/include/board_config.h`](../firmware/esp32-module/include/board_config.h).
+- DS18B20 1-Wire bus on GPIO 4, 4.7 kΩ pull-up to 3V3. The DFR0198 control sensor is on this bus.
+- The Cn² array bus on GPIO 5 is still in `board_config.h`. It was not part of the confirmed map.
 
 Schematics / wiring diagrams: [`wiring-diagrams/`](wiring-diagrams/).

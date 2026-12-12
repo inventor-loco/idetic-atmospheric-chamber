@@ -1,6 +1,8 @@
 // sensors.h — DS18B20 reads: 1 control sensor + 5-element Cn² array.
-// PROJECT_SEED §4.4. Two separate 1-Wire buses on different GPIOs.
+// PROJECT_SEED §4.4. The confirmed DevKit V1 bus is pins::CTRL_SENSOR_1WIRE
+// (GPIO 4). The array bus (pins::ARRAY_1WIRE) was not in that map and is unchanged.
 #pragma once
+#include <math.h>
 #include <stdint.h>
 #include "board_config.h"
 

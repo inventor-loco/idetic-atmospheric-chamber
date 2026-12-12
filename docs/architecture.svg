@@ -61,10 +61,10 @@
       <text x="92" y="65" text-anchor="middle" font-weight="600">ESP32 (PID + state machine)</text>
       <rect x="14" y="86" width="156" height="40" rx="6" fill="#ffe3d6" stroke="#e6a07c"/>
       <text x="92" y="103" text-anchor="middle">NiChrome heater</text>
-      <text x="92" y="118" text-anchor="middle" fill="#8a5a3c">24 V · MOSFET PWM</text>
+      <text x="92" y="118" text-anchor="middle" fill="#8a5a3c">24 V · GPIO23 PWM</text>
       <rect x="14" y="134" width="156" height="34" rx="6" fill="#d8f0e2" stroke="#86c6a3"/>
       <text x="92" y="151" text-anchor="middle">2× 120 mm fans</text>
-      <text x="92" y="164" text-anchor="middle" fill="#3e7a5a">12 V · purge</text>
+      <text x="92" y="164" text-anchor="middle" fill="#3e7a5a">inlet + outlet relays</text>
       <rect x="14" y="176" width="156" height="50" rx="6" fill="#eee2f5" stroke="#b594cf"/>
       <text x="92" y="193" text-anchor="middle">1× DS18B20 ctrl</text>
       <text x="92" y="208" text-anchor="middle">5× DS18B20 array</text>

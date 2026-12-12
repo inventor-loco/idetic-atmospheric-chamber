@@ -35,14 +35,15 @@ Each module is electrically self-contained and controlled by its own **ESP32**,
 which talks **MQTT over WiFi** to a central **Raspberry Pi 5**:
 
 - **Turbulence generation** — a serpentined **NiChrome heater wire** on the
-  module floor, PWM-driven through a MOSFET off a 24 V Meanwell PSU, creating
-  thermal convection and refractive-index fluctuations.
+  module floor. PWM is GPIO 23 through an MCP1407 and an IRFZ44, off a 24 V
+  Meanwell PSU (that supply is switched by relay 4). The 12 V gate-driver rail
+  is always on. This creates thermal convection and refractive-index fluctuations.
 - **Characterization** — a vertical array of **5 DS18B20** sensors on the side
   wall estimates **Cn²** from the temperature structure function `D_T(r)`.
 - **Closed-loop control** — one DS18B20 near the wire feeds a per-module **PID**
   on the ESP32; a hardware/firmware **safety layer** cuts the heater on
   over-temperature, sensor loss, or broker timeout.
-- **Forced mixing** — two 120 mm fans per module purge the chamber between runs.
+- **Forced mixing** — inlet fans (GPIO 25) and outlet fans (GPIO 26) purge the chamber between runs.
 - **Orchestration** — the Pi 5 hosts the **Mosquitto broker**, an **asyncio**
   orchestrator (per-module state mirror, purge coordination, data logging), a
   **touch UI**, and the **online Cn² analysis**.
@@ -79,10 +80,11 @@ atmospheric-chamber/
 
 The built heater-driver board (Path B, 10–12 Dec 2026) is documented in
 [`hardware/heater-driver-pcb/`](hardware/heater-driver-pcb/README.md).
-Heater PWM on that board is GPIO23.
+The confirmed pin map is the ESP32 DevKit V1 (30-pin) wiring in
 [`PROJECT_SEED.md`](PROJECT_SEED.md) §4.5 and
-[`firmware/esp32-module/include/board_config.h`](firmware/esp32-module/include/board_config.h)
-still list GPIO 25.
+[`firmware/esp32-module/include/board_config.h`](firmware/esp32-module/include/board_config.h).
+Heater PWM is GPIO 23. A different ESP32 module may need different wiring;
+change `board_config.h` only.
 
 ### Firmware (ESP32 — the per-module MCU)
 `firmware/esp32-module/` is a PlatformIO + Arduino project. The control loop,
@@ -92,8 +94,9 @@ and `STEADY_STATE` hysteresis are marked `TODO` for Phase 1.
 ```bash
 cd firmware/esp32-module
 cp secrets.ini.example secrets.ini      # fill in WiFi / broker / MODULE_ID
-pio run -e esp32dev_38p                 # or esp32dev_30p (both stocked)
-pio run -e esp32dev_38p --target upload
+pio run -e esp32dev_30p                 # ESP32 DevKit V1 (confirmed pin map)
+pio run -e esp32dev_38p                 # same map; 38-pin boards were not given a second one
+pio run -e esp32dev_30p --target upload
 ```
 
 Pin map, PWM, and safety constants live in

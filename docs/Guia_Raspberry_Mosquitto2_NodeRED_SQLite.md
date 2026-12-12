@@ -347,7 +347,7 @@ sudo -u iotlab sqlite3 /home/iotlab/chamber_samples.db \
 
 Una corrida sana con cinco ESP32 acaba con 5 módulos x (1 `ctrl` + 5 `array`) claves distintas. Si aún no hay ESP32, el `mosquitto_pub` anterior ya valida broker, flujo y base.
 
-Para la prueba con hardware, flashee los cinco ESP32 (`MODULE_ID=m1` a `m5`, `MQTT_HOST` = IP de la Pi) con el firmware de producción en `firmware/esp32-module/` (DS18B20). Copie `firmware/esp32-module/secrets.ini.example` a `secrets.ini` en esa carpeta. Pines y mapa de GPIO: `firmware/esp32-module/include/board_config.h` y `PROJECT_SEED.md`. La marca `ts` es el tiempo de arranque del ESP32, como se describe en la sección 6.
+Para la prueba con hardware, flashee los cinco ESP32 (`MODULE_ID=m1` a `m5`, `MQTT_HOST` = IP de la Pi) con el firmware de producción en `firmware/esp32-module/` (DS18B20). Copie `firmware/esp32-module/secrets.ini.example` a `secrets.ini` en esa carpeta. Pines y mapa de GPIO del ESP32 DevKit V1 (30 pines): `firmware/esp32-module/include/board_config.h` y `PROJECT_SEED.md` §4.5. Otro módulo ESP32 puede necesitar otro cableado; los números están solo en `board_config.h`. La marca `ts` es el tiempo de arranque del ESP32, como se describe en la sección 6.
 
 ## 9. Mosquitto 1.x frente a 2.x
 

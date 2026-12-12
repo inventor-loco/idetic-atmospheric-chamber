@@ -55,6 +55,8 @@ con el array vertical de Cn² (`PROJECT_SEED.md` §4.4):
 | Control (DFR0198) | 4 | `pins::CTRL_SENSOR_1WIRE` |
 | Array, de abajo arriba | 5 | `pins::ARRAY_1WIRE` |
 
+GPIO 4 es el bus DS18B20 confirmado del ESP32 DevKit V1, con pull-up de 4,7 kΩ a 3V3. GPIO 5 sigue en `board_config.h`; no entró en ese mapa y no se ha movido. El PWM del calentador (GPIO 23) y los relés no se usan en esta práctica.
+
 Alimentación a 3,3 V (el DS18B20 admite 3,0–5,5 V). Modo de tres hilos:
 VDD, GND y DQ. No uséis alimentación parásita. El pull-up interno del
 ESP32 se queda corto; hace falta la resistencia de 4,7 kΩ de DQ a 3,3 V.

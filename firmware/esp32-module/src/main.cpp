@@ -94,6 +94,11 @@ void setup() {
   pinMode(pins::STATUS_LED, OUTPUT);
   pinMode(pins::THERMAL_FUSE_STAT, INPUT);
 
+  // Relay 1 is spare. Hold it off; nothing in the control loop drives it.
+  digitalWrite(pins::RELAY1_SPARE, relayLevel(false));
+  pinMode(pins::RELAY1_SPARE, OUTPUT);
+  digitalWrite(pins::RELAY1_SPARE, relayLevel(false));
+
   sensors.begin();
   heater.begin();   // forces duty 0 (hardware pulldown guarantees boot-safe)
   fan.begin();
