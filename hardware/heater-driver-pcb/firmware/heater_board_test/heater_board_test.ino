@@ -4,10 +4,19 @@
  * Bench test for the atmospheric-chamber heater driver board
  * (ESP32 DevKit V1, 30-pin, ESP32-WROOM, USB-C).
  *
- *   - 4-relay module : GPIO33, GPIO25, GPIO26, GPIO27 (3.3 V logic, active-LOW)
+ *   Pin numbers match firmware/esp32-module/include/board_config.h
+ *   (ESP32 DevKit V1). This sketch does not include that header.
+ *   - Relay 1 GPIO33 : spare (unused)
+ *   - Relay 2 GPIO25 : inlet fans
+ *   - Relay 3 GPIO26 : outlet fans
+ *   - Relay 4 GPIO27 : 24 V supply for the heater circuit
  *   - DS18B20 bus    : GPIO4 with 4.7 kOhm pull-up to 3V3 (0, 1 or several sensors)
- *   - Heater PWM     : GPIO23 -> MCP1407 input (non-inverting, 10 kOhm pull-down)
- *                      -> IRFZ44 low-side MOSFET. Test load: 24 V LED strip.
+ *   - Heater PWM     : GPIO23 LEDC -> MCP1407 input (non-inverting, 10 kOhm pull-down)
+ *                      -> IRFZ44 low-side MOSFET on the 24 V NiChrome rail.
+ *                      Test load: 24 V LED strip.
+ *   - 12 V MCP1407 supply is always on (not switched).
+ *   RELAY_ACTIVE_LOW below is this sketch's assumption, not a confirmed value.
+ *   The chamber firmware drives the same coils active-high.
  *
  * Self-contained: uses only the ESP32 Arduino core, no OneWire or
  * DallasTemperature library. The 1-Wire master is bit-banged here.
@@ -38,7 +47,7 @@ static const uint32_t SERIAL_BAUD = 115200;
 // --- Relays ---
 static const uint8_t  RELAY_PINS[]       = {33, 25, 26, 27};
 static const uint8_t  RELAY_COUNT        = sizeof(RELAY_PINS) / sizeof(RELAY_PINS[0]);
-static const bool     RELAY_ACTIVE_LOW   = true;   // most opto-isolated 4-relay boards are active-LOW
+static const bool     RELAY_ACTIVE_LOW   = true;   // sketch assumption, not confirmed; chamber firmware is active-high
 static const uint32_t RELAY_ON_MS        = 1000;   // time each relay stays on
 static const uint32_t RELAY_PAUSE_MS     = 300;    // pause after switching it off
 static const uint16_t RELAY_TEST_EVERY_N_CYCLES = 0; // 0 = relay test only at boot

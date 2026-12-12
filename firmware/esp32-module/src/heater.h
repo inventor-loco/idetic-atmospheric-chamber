@@ -10,7 +10,8 @@ struct PidGains {
 
 class Heater {
  public:
-  // Configures LEDC and forces duty to 0. Call once in setup().
+  // Configures LEDC on pins::HEATER_PWM and forces duty to 0.
+  // Holds the 24 V heater-supply relay (digital output) off. Call once in setup().
   // Hardware gate pulldown guarantees OFF before this runs (PROJECT_SEED §8).
   void begin();
 
@@ -24,7 +25,8 @@ class Heater {
   // Returns the duty applied (0.0..1.0). Call at CONTROL_PERIOD_MS cadence.
   float update(float ctrl_temp_c, float dt_s);
 
-  // Immediately force duty to 0 (safety cutoff). Always safe to call.
+  // Immediately force duty to 0 and deassert the 24 V supply relay.
+  // Always safe to call.
   void cutoff();
 
   void   setGains(const PidGains& g) { gains_ = g; }

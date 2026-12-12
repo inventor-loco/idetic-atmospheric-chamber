@@ -14,17 +14,14 @@
 
 #include "lab_config.h"
 
-constexpr int PIN_BUS_CTRL = 4;  // pins::CTRL_SENSOR_1WIRE. No se llama PIN_CTRL: ese nombre es un registro del ESP32.
-constexpr int PIN_ARRAY = 5;  // pins::ARRAY_1WIRE
+constexpr int PIN_BUS = 4;  // pins::CTRL_SENSOR_1WIRE. Control y array comparten este pin.
 constexpr int ARRAY_COUNT = 5;
 constexpr uint32_t CONVERSION_MS = 750;
 constexpr uint32_t PERIODO_MS = 2000;
 constexpr uint32_t WIFI_TIMEOUT_MS = 15000;
 
-OneWire ctrlWire(PIN_BUS_CTRL);
-OneWire arrayWire(PIN_ARRAY);
-DallasTemperature ctrlBus(&ctrlWire);
-DallasTemperature arrayBus(&arrayWire);
+OneWire wire(PIN_BUS);
+DallasTemperature bus(&wire);
 
 WiFiClient net;
 PubSubClient mqtt(net);
@@ -63,16 +60,9 @@ float leer(DallasTemperature& bus, int fallback) {
 }
 
 void convertir() {
-  bool pending = false;
-  if (ctrlBus.getDeviceCount() > 0) {
-    ctrlBus.requestTemperatures();
-    pending = true;
-  }
-  if (arrayBus.getDeviceCount() > 0) {
-    arrayBus.requestTemperatures();
-    pending = true;
-  }
-  if (pending) delay(CONVERSION_MS);
+  if (bus.getDeviceCount() == 0) return;
+  bus.requestTemperatures();
+  delay(CONVERSION_MS);
 }
 
 void logBus(const char* name, DallasTemperature& bus) {
@@ -125,20 +115,16 @@ void publishTemps(float ctrl, const float* array_c) {
 void setup() {
   Serial.begin(115200);
   delay(200);
-  ctrlBus.begin();
-  arrayBus.begin();
-  ctrlBus.setWaitForConversion(false);
-  arrayBus.setWaitForConversion(false);
-  ctrlBus.setResolution(12);
-  arrayBus.setResolution(12);
+  bus.begin();
+  bus.setWaitForConversion(false);
+  bus.setResolution(12);
 
   snprintf(topic_temps, sizeof(topic_temps), "lab/51535/%s/temps", LAB_GROUP_ID);
   snprintf(client_id, sizeof(client_id), "lab51535-%s", LAB_GROUP_ID);
   mqtt.setServer(LAB_MQTT_HOST, LAB_MQTT_PORT);
   mqtt.setBufferSize(512);
-  Serial.println("Practica 3 — buses 1-Wire");
-  logBus("ctrl", ctrlBus);
-  logBus("array", arrayBus);
+  Serial.println("Practica 3 — un bus 1-Wire en GPIO4");
+  logBus("bus", bus);
 }
 
 void loop() {
@@ -147,12 +133,13 @@ void loop() {
   mqtt.loop();
 
   convertir();
-  logBus("ctrl", ctrlBus);
-  logBus("array", arrayBus);
+  logBus("bus", bus);
 
-  const float ctrl = leer(ctrlBus, 0);
+  // TODO: el sensor de control se elige por ROM, no por indice. Hoy el
+  // indice 0 es solo un hueco hasta que indiceDe mire la tabla de ROM.
+  const float ctrl = leer(bus, 0);
   float array_c[ARRAY_COUNT];
-  for (int i = 0; i < ARRAY_COUNT; ++i) array_c[i] = leer(arrayBus, i);
+  for (int i = 0; i < ARRAY_COUNT; ++i) array_c[i] = leer(bus, i);
 
   if (mqtt.connected()) publishTemps(ctrl, array_c);
   delay(PERIODO_MS);

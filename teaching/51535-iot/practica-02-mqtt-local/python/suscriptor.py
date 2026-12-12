@@ -17,7 +17,7 @@ import json
 import sys
 
 CO2_KEYS = ("sensor_id", "tipo", "valor")
-STATUS_KEYS = ("state", "pwm", "fan", "uptime_s", "rssi")
+STATUS_KEYS = ("state", "pwm", "fan_in", "fan_out", "uptime_s", "rssi")
 
 
 def topic_matches(topic_filter: str, topic: str) -> bool:
@@ -55,7 +55,7 @@ def run_dry() -> None:
         raise SystemExit("el filtro # no acepta el comando del LED")
 
     co2 = {"sensor_id": "g01", "tipo": "CO2", "valor": 450.0, "adc": 1200, "ts": 12}
-    status = {"state": "RUN", "pwm": 0.0, "fan": False, "uptime_s": 12, "rssi": -55}
+    status = {"state": "RUN", "pwm": 0.0, "fan_in": False, "fan_out": False, "uptime_s": 12, "rssi": -55}
     if check_payload("lab/51535/g01/co2", co2):
         raise SystemExit("el ejemplo de co2 no cumple las claves")
     if check_payload("lab/51535/g01/status", status):

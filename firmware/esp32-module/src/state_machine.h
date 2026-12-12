@@ -5,11 +5,11 @@ enum class State {
   IDLE,         // booted, heater 0%, awaiting first setpoint
   HEATING,      // ramping toward setpoint
   STEADY_STATE, // PID holding setpoint
-  PURGING,      // fans on, heater off, clearing the chamber
-  SETTLING,     // post-purge, waiting for thermal settle
+  PURGING,      // outlet fans on, heater off, discharging gases
+  SETTLING,     // post-purge, outlet fans off, waiting for thermal settle
   READY,        // settled, ready to resume
-  SAFE_OFF,     // heater 0%, fans on (commanded stop or MQTT loss)
-  FAULT         // hardware fault (e.g. thermal fuse blown); needs manual reset
+  SAFE_OFF,     // heater 0%, outlet fans on (commanded stop or MQTT loss)
+  FAULT         // latched fault; needs manual reset
 };
 
 const char* stateName(State s);

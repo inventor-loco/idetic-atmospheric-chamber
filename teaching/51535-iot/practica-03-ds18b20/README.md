@@ -1,8 +1,8 @@
 # Práctica 3 — Array 1-Wire DS18B20: ROM y offset
 
 Tercera práctica de 51535. El nodo deja el sensor de gas como fuente
-principal y pasa a leer temperatura como la cámara: un DS18B20 de control
-en un bus y hasta cinco en otro. El payload es el de
+principal y pasa a leer temperatura como la cámara: el sensor de control y
+hasta cinco del array en el mismo bus (GPIO 4). El payload es el de
 [`docs/07-mqtt-schema.md`](../../../docs/07-mqtt-schema.md), bajo
 `lab/51535/<grupo>/temps` en vez de `chamber/m{N}/temps`.
 
@@ -20,7 +20,7 @@ El cálculo de un punto está en [`python/calibrar_offset.py`](python/calibrar_o
 
 ## Objetivos
 
-- Montar dos buses 1-Wire con pull-up de 4,7 kΩ, en los GPIO de la cámara.
+- Montar un bus 1-Wire en GPIO 4, con pull-up de 4,7 kΩ, como la cámara.
 - Leer el identificador ROM de 64 bits de cada DS18B20.
 - Corregir el offset con un baño o un bloque común, no con el orden de
   enumeración.
@@ -35,7 +35,7 @@ El cálculo de un punto está en [`python/calibrar_offset.py`](python/calibrar_o
 - Hasta cinco DS18B20 para el array (en la cámara son cinco por módulo; en
   el repositorio siguen «por pedir»). Con uno por bus la práctica ya se
   puede entregar: los huecos salen `null`.
-- Una resistencia de 4,7 kΩ por bus (el pull-up que fija el proyecto).
+- Una resistencia de 4,7 kΩ (el pull-up del único bus).
 - Un vaso de agua, hielo si hacéis el punto 0 °C, o un bloque de aluminio
   donde todas las sondas vean la misma temperatura. El DFR0198 se puede
   sumergir por la cápsula, no por el conector. Un DS18B20 en cápsula TO-92
@@ -46,23 +46,25 @@ El broker es el de la práctica 2.
 ## Marco breve
 
 El DS18B20 habla 1-Wire: varios sensores comparten un cable de datos y cada
-uno tiene un ROM de 64 bits (el primer byte de un DS18B20 es `28`). La
-cámara usa dos buses para no mezclar la sonda de control del hilo caliente
-con el array vertical de Cn² (`PROJECT_SEED.md` §4.4):
+uno tiene un ROM de 64 bits (el primer byte de un DS18B20 es `28`). En la
+cámara el array de Cn² y la sonda de control están en el mismo bus
+(`PROJECT_SEED.md` §4.4):
 
-| Función | GPIO | Constante |
+| Función | GPIO | Cómo se distingue |
 |---|---|---|
-| Control (DFR0198) | 4 | `pins::CTRL_SENSOR_1WIRE` |
-| Array, de abajo arriba | 5 | `pins::ARRAY_1WIRE` |
+| Todos los DS18B20 | 4 | `pins::CTRL_SENSOR_1WIRE` |
+| Sonda de control | 4 | ROM en `CTRL_SENSOR_ROM`. Cuál es, todavía TODO. |
+| Array, de abajo arriba | 4 | El resto de ROM del mismo bus |
+
+No hay bus en GPIO 5. El PWM del calentador (GPIO 23) y los relés no se usan en esta práctica.
 
 Alimentación a 3,3 V (el DS18B20 admite 3,0–5,5 V). Modo de tres hilos:
 VDD, GND y DQ. No uséis alimentación parásita. El pull-up interno del
 ESP32 se queda corto; hace falta la resistencia de 4,7 kΩ de DQ a 3,3 V.
 
 La conversión a 12 bits dura unos 750 ms. Por eso la cámara muestrea a 1 Hz
-(`CONTROL_PERIOD_MS`). Si pedís la conversión en los dos buses y esperáis
-una sola vez, las conversiones se solapan. El firmware de partida lo hace
-así y publica cada 2 s para dejar sitio al MQTT.
+(`CONTROL_PERIOD_MS`). Hay una sola conversión para todo el bus. El firmware
+de partida publica cada 2 s para dejar sitio al MQTT.
 
 `DallasTemperature` devuelve los sensores en un orden de búsqueda que puede
 cambiar al reiniciar. Indexar `getTempCByIndex(0)` como «el de abajo» es el
@@ -72,18 +74,17 @@ las direcciones después de calibrar.
 ## Cableado
 
 ```
-Bus de control (GPIO 4)                 Bus del array (GPIO 5)
-3V3 ----+---- VDD del DFR0198           3V3 ----+---- VDD de cada DS18B20
-        |                                       |
-       4,7k                                    4,7k
-        |                                       |
-GPIO4 --+---- DQ                          GPIO5 --+---- DQ (todos en paralelo)
-GND --------- GND                          GND -------- GND
+Bus único (GPIO 4)
+3V3 ----+---- VDD de la sonda de control y de cada DS18B20 del array
+        |
+       4,7k
+        |
+GPIO4 --+---- DQ (todos en paralelo)
+GND --------- GND
 ```
 
-Un solo punto de masa con la placa. No pongáis la sonda de control en el
-bus del array: en la cámara son buses distintos y el firmware de prácticas
-también.
+Un solo punto de masa con la placa. La sonda de control y el array van al
+mismo DQ. Se distinguen por ROM, no por otro GPIO.
 
 ## Preparación
 
@@ -95,7 +96,7 @@ pio run -e esp32dev_38p --target upload
 pio device monitor -b 115200
 ```
 
-En el monitor tiene que aparecer el número de sensores de cada bus y una
+En el monitor tiene que aparecer el número de sensores del bus y una
 línea `28:..:..` por sonda. Si el contador es 0, el pull-up o el VDD están
 mal: un bus sin resistencia de pull-up suele leer cero dispositivos.
 
@@ -162,7 +163,7 @@ rúbrica; es el ajuste que el script de la cámara todavía no hace.
 
 | Criterio | Puntos |
 |---|---|
-| Dos buses con pull-up de 4,7 kΩ y ROM impresos (o un bus, si solo hay una sonda, y el otro a `null`) | 2 |
+| Un bus en GPIO 4 con pull-up de 4,7 kΩ y ROM impresos | 2 |
 | Cada sonda identificada por ROM, no por el índice de enumeración | 3 |
 | Offset de baño común, CSV y constantes en el firmware | 3 |
 | Payload `{"ctrl", "array" de 5, "ts"}` en `lab/51535/<grupo>/temps` | 2 |
@@ -171,7 +172,7 @@ rúbrica; es el ajuste que el script de la cámara todavía no hace.
 
 - Llamar a la constante del GPIO 4 `PIN_CTRL`. En este ESP-IDF ese nombre ya
   es un registro del SoC y el fuente no compila. En el código de partida el
-  pin se llama `PIN_BUS_CTRL`.
+  pin se llama `PIN_BUS`.
 - Olvidar el pull-up. El síntoma habitual es cero sensores.
 - DQ a 5 V con el ESP32 a 3,3 V.
 - Sumergir el conector del DFR0198, o un TO-92 desnudo.

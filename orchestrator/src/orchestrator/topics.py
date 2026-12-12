@@ -31,8 +31,14 @@ def cmd_setpoint(module_id: str) -> str:
     return f"chamber/{module_id}/cmd/setpoint"
 
 
-def cmd_fan(module_id: str) -> str:
-    return f"chamber/{module_id}/cmd/fan"
+def cmd_fan_in(module_id: str) -> str:
+    """Inlet fans: mix gases inside the chamber."""
+    return f"chamber/{module_id}/cmd/fan_in"
+
+
+def cmd_fan_out(module_id: str) -> str:
+    """Outlet fans: clear-up / discharge gases."""
+    return f"chamber/{module_id}/cmd/fan_out"
 
 
 def cmd_purge(module_id: str) -> str:

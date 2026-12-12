@@ -140,7 +140,8 @@ void publishStatus() {
   JsonDocument doc;
   doc["state"] = nombreEstado();
   doc["pwm"] = (estado == Estado::RUN) ? 1.0 : 0.0;
-  doc["fan"] = false;
+  doc["fan_in"] = false;
+  doc["fan_out"] = false;
   doc["uptime_s"] = millis() / 1000;
   doc["rssi"] = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
   char buf[192];

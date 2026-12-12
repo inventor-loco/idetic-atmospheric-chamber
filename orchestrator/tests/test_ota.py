@@ -54,7 +54,7 @@ class FakeBridge:
 
 def _manager_with_state(state: str, fw: str) -> ModuleManager:
     mgr = ModuleManager()
-    mgr.update_status("m1", Status(state=state, pwm=0.0, fan=False, uptime_s=1, rssi=-50, fw=fw))
+    mgr.update_status("m1", Status(state=state, pwm=0.0, fan_in=False, fan_out=False, uptime_s=1, rssi=-50, fw=fw))
     return mgr
 
 
@@ -97,7 +97,7 @@ async def test_success_confirmed_by_new_version(image):
     def simulate_reboot(module_id, cmd):
         # Module flashes and comes back reporting the new firmware version.
         mgr.update_status(module_id,
-                          Status(state="IDLE", pwm=0.0, fan=False,
+                          Status(state="IDLE", pwm=0.0, fan_in=False, fan_out=False,
                                  uptime_s=1, rssi=-50, fw=cmd.version))
 
     ota = OtaManager(image, _config(), FakeBridge(mgr, simulate_reboot), mgr)

@@ -42,7 +42,7 @@ bool otaAllowed(State s) {
 
 void enterSafeOff(const char* reason) {
   heater.cutoff();
-  fan.set(true);             // fans on while cooling down
+  fan.setOutlet(true);       // discharge while cooling down; inlet stays as commanded
   state = State::SAFE_OFF;
   mqtt.publishFault(reason, 0.0f, millis() / 1000);
 }
@@ -58,12 +58,15 @@ void onCommand(const Command& c) {
       heater.setDuty(c.pwm_pct / 100.0f);
       state = State::HEATING;
       break;
-    case Command::FAN:
-      fan.set(c.fan_on);
+    case Command::FAN_IN:
+      fan.setInlet(c.fan_on);    // mix gases inside the chamber
+      break;
+    case Command::FAN_OUT:
+      fan.setOutlet(c.fan_on);   // clear-up / discharge
       break;
     case Command::PURGE:
       heater.cutoff();
-      fan.set(true);
+      fan.setOutlet(true);
       purge_until_ms  = millis() + c.purge_s * 1000;
       settle_until_ms = purge_until_ms + c.settle_s * 1000;
       state = State::PURGING;
@@ -92,7 +95,11 @@ void onCommand(const Command& c) {
 void setup() {
   Serial.begin(115200);
   pinMode(pins::STATUS_LED, OUTPUT);
-  pinMode(pins::THERMAL_FUSE_STAT, INPUT);
+
+  // Relay 1 is spare. Hold it off; nothing in the control loop drives it.
+  digitalWrite(pins::RELAY1_SPARE, relayLevel(false));
+  pinMode(pins::RELAY1_SPARE, OUTPUT);
+  digitalWrite(pins::RELAY1_SPARE, relayLevel(false));
 
   sensors.begin();
   heater.begin();   // forces duty 0 (hardware pulldown guarantees boot-safe)
@@ -132,7 +139,7 @@ void loop() {
                                    mqtt.msSinceLastBrokerMsg());
   if (fault != FaultCode::NONE && state != State::FAULT) {
     heater.cutoff();
-    fan.set(true);
+    fan.setOutlet(true);
     // MQTT timeout is recoverable -> SAFE_OFF; the rest latch as FAULT.
     state = (fault == FaultCode::MQTT_TIMEOUT) ? State::SAFE_OFF : State::FAULT;
     mqtt.publishFault(faultName(fault),
@@ -151,7 +158,7 @@ void loop() {
       if (now >= purge_until_ms) state = State::SETTLING;
       break;
     case State::SETTLING:
-      fan.set(false);
+      fan.setOutlet(false);
       if (now >= settle_until_ms) state = State::READY;
       break;
     default:
@@ -160,7 +167,7 @@ void loop() {
 
   // 4) Telemetry (PROJECT_SEED §7.1).
   mqtt.publishTemps(r, now / 1000);
-  mqtt.publishStatus(stateName(state), heater.duty(), fan.isOn(),
+  mqtt.publishStatus(stateName(state), heater.duty(), fan.inletOn(), fan.outletOn(),
                      now / 1000, WiFi.RSSI());
 
   digitalWrite(pins::STATUS_LED, mqtt.connected() ? HIGH : LOW);

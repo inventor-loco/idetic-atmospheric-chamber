@@ -8,10 +8,10 @@
 
 // A decoded command from the Pi (PROJECT_SEED §7.2).
 struct Command {
-  enum Type { NONE, SETPOINT, PWM, FAN, PURGE, STOP, CONFIG, OTA } type = NONE;
+  enum Type { NONE, SETPOINT, PWM, FAN_IN, FAN_OUT, PURGE, STOP, CONFIG, OTA } type = NONE;
   float    target_c   = 0.0f;
   float    pwm_pct    = 0.0f;
-  bool     fan_on     = false;
+  bool     fan_on     = false;  // payload of fan_in or fan_out
   uint32_t purge_s    = 0;
   uint32_t settle_s   = 0;
   // CONFIG payload (PID + limits) parsed straight into these:
@@ -34,7 +34,7 @@ class MqttClient {
 
   // Publishers (PROJECT_SEED §7.1).
   void publishTemps(const SensorReadings& r, uint32_t ts);
-  void publishStatus(const char* state, float pwm, bool fan,
+  void publishStatus(const char* state, float pwm, bool fan_in, bool fan_out,
                      uint32_t uptime_s, int rssi);
   void publishFault(const char* code, float value, uint32_t ts);
   // OTA progress/result (PROJECT_SEED §7.1). phase: STARTED/DOWNLOADING/

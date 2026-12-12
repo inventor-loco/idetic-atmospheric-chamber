@@ -72,7 +72,7 @@ lines = ['IC1 pins (pin 1 = bottom-left, by the notch;', 'roles inferred from th
          '5 top-right: GND',
          '6, 7 top-middle: tied together,',
          '    driver output to top of R4',
-         '8 top-left: 12 V (driver supply)']
+         '8 top-left: 12 V always on (driver)']
 for i, ln in enumerate(lines):
     out.append(f'<text x="{bx:.2f}" y="{by + i*2.9:.2f}" font-size="2.25"{" class="+chr(34)+"b"+chr(34) if i==0 else ""}>{ln}</text>')
 
@@ -98,11 +98,11 @@ def left(target, ylab, lines, c):
     poly([(RX + 1.0, ymid), (tx, ty)], COL[c])
     text(RX, ylab, lines, anchor='end', size=2.5, color=COL[c])
 
-left((10.16, 66.04), 43.5, ['R1 4.7 kΩ', 'DS18B20 pull-up (final value', 'depends on cable length),', 'DATA to 3V3'], 'sensor')
+left((10.16, 66.04), 43.5, ['R1 4.7 kΩ', 'DS18B20 pull-up to 3V3', '4.7 kΩ, confirmed,', 'DATA (GPIO4)'], 'sensor')
 left((8.9, 60.96), 57.3, ['Blue wire: 3V3 jumper', 'ESP32 3V3 to J1-3 (3V3)'], 'jump')
 
-relay = [(55.88, 'J3 pin 1 (top): 3V3'), (53.34, 'J3 pin 2: GPIO27'), (50.80, 'J3 pin 3: GPIO26'),
-         (48.26, 'J3 pin 4: GPIO25'), (45.72, 'J3 pin 5: GPIO33'), (43.18, 'J3 pin 6 (bottom): GND')]
+relay = [(55.88, 'J3 pin 1 (top): 3V3'), (53.34, 'J3 pin 2: GPIO27 r4 24V'), (50.80, 'J3 pin 3: GPIO26 r3 outlet'),
+         (48.26, 'J3 pin 4: GPIO25 r2 inlet'), (45.72, 'J3 pin 5: GPIO33 r1 spare'), (43.18, 'J3 pin 6 (bottom): GND')]
 for yu, lab in relay:
     tx, ty = C(2.54, yu)
     poly([(RX + 1.0, ty), (tx - 1.4, ty)], COL['relay'])
@@ -118,10 +118,10 @@ text(OX + 8.0, C(0, -4.6)[1], 'ESP32 DevKit V1', anchor='middle', size=2.6, colo
 ly0 = 170.0
 out.append(f'<rect x="6" y="{ly0-4.5}" width="224" height="20" fill="#f6f6f6" stroke="#999" stroke-width="0.2"/>')
 text(8, ly0, 'Connectors', size=2.8)
-text(8, ly0 + 4.2, ['J1 Temp. sensors (DS18B20 array), 3 pins, left to right:', 'pin 1 GND · pin 2 DATA (GPIO4) · pin 3 3V3'], size=2.3, color=COL['sensor'])
-text(86, ly0 + 4.2, ['J2 12 V DC input, 2 pins:', 'pin 1 (left) 12 V · pin 2 (right) GND'], size=2.3, color=COL['pwr'])
+text(8, ly0 + 4.2, ['J1 DS18B20 1-Wire bus, 3 pins, left to right:', 'pin 1 GND · pin 2 DATA (GPIO4) · pin 3 3V3'], size=2.3, color=COL['sensor'])
+text(86, ly0 + 4.2, ['J2 12 V gate driver, always on:', 'pin 1 (left) 12 V · pin 2 (right) GND'], size=2.3, color=COL['pwr'])
 text(136, ly0 + 4.2, ['J4 Gate output, 1 pin:', 'to IRFZ44 gate (MOSFET off-board)'], size=2.3, color=COL['gate'])
-text(8, ly0 + 11.0, ['J3 Relay header, 6 pins, top to bottom: 3V3 · GPIO27 · GPIO26 · GPIO25 · GPIO33 · GND'], size=2.3, color=COL['relay'])
-text(8, ly0 + 14.3, ['Resistors: R1 4.7 kΩ (pull-up, final value depends on cable length) · R2 10 kΩ · R3 10 kΩ · R4 10 Ω'], size=2.3, color=COL['comp'])
+text(8, ly0 + 11.0, ['J3 top to bottom: 3V3 · GPIO27 r4 24V heater · GPIO26 r3 outlet · GPIO25 r2 inlet · GPIO33 r1 spare · GND'], size=2.3, color=COL['relay'])
+text(8, ly0 + 14.3, ['Resistors: R1 4.7 kΩ pull-up to 3V3 (confirmed) · R2 10 kΩ · R3 10 kΩ · R4 10 Ω'], size=2.3, color=COL['comp'])
 out.append('</svg>')
 open('/workspace/chamber-cad/pcb/labels/heater_pcb_labelled.svg','w').write('\n'.join(out))
