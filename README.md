@@ -134,7 +134,7 @@ All topics under `chamber/`, module IDs `m1`…`m5`. The schema is defined once 
 [`orchestrator/.../topics.py`](orchestrator/src/orchestrator/topics.py) and the
 firmware's `mqtt_client.cpp`. Highlights:
 
-- **Telemetry (ESP32 → Pi):** `chamber/m{N}/temps`, `/status`, `/fault`
+- **Telemetry (ESP32 → Pi):** `chamber/m{N}/temps`, `/state`, `/fault`
 - **Commands (Pi → ESP32):** `chamber/m{N}/cmd/{heater,fan_in,fan_out,spare,heartbeat,limits,reset_fault,stop}`
 - **Broadcast:** `chamber/all/cmd/stop`, `chamber/all/cmd/heartbeat`
 

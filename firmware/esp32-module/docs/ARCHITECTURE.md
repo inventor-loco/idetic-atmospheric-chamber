@@ -201,7 +201,7 @@ sequenceDiagram
 
 ## MQTT
 
-Module ids are `m1`…`m5`. Commands are QoS 1. Telemetry is QoS 0. `status`
+Module ids are `m1`…`m5`. Commands are QoS 1. Telemetry is QoS 0. `state`
 is retained.
 
 ```mermaid
@@ -209,13 +209,13 @@ flowchart LR
   pi["Pi orchestrator"]
   esp["ESP32 module"]
   pi -->|"cmd/heater, fan_in, fan_out, spare,<br/>heartbeat, limits, reset_fault, stop"| esp
-  esp -->|"temps, status, fault"| pi
+  esp -->|"temps, state, fault"| pi
 ```
 
 | Topic | Direction | Payload |
 |---|---|---|
 | `chamber/m{N}/temps` | module → broker | `{"sensors":[{"rom":"28aabbccddeeff00","c":23.45}],"ts":12}` |
-| `chamber/m{N}/status` | module → broker, retained | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.35,"relay4":"warmup","relay4_closures":3,"relay4_wait_min_off":false,"fan_in":false,"fan_out":true,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":12,"rssi":-55,"fw":"0.1.0","limits_clamped":false}` |
+| `chamber/m{N}/state` | module → broker, retained | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.35,"relay4":"warmup","relay4_closures":3,"relay4_wait_min_off":false,"relays":{"spare":false,"inlet":false,"outlet":true,"heater":true},"fan_in":false,"fan_out":true,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":12,"rssi":-55,"fw":"0.1.0","limits_clamped":false}` |
 | `chamber/m{N}/fault` | module → broker | `{"code":"OVERTEMP","value":61.2,"ts":12}` |
 | `chamber/m{N}/cmd/heater` | broker → module | `{"duty":0.35}` |
 | `chamber/m{N}/cmd/fan_in` | broker → module | `{"on":true}` |
@@ -227,22 +227,26 @@ flowchart LR
 | `chamber/m{N}/cmd/stop` and `chamber/all/cmd/stop` | broker → module | `{}` |
 | `chamber/m{N}/ota` and `chamber/m{N}/cmd/ota` | both ways | Unchanged OTA progress and image command. |
 
-`state` is `OFF`, `ON`, or `FAULT`. `ON` means PWM is above 0. Warm-up,
-holdoff, and a min-off wait are `OFF` at this level; `relay4` is `off`,
-`warmup`, `on`, or `holdoff`. `duty` and `pwm` are the applied fraction (0
-except in `on`). `pending_duty` is the remembered command. `relay_heater` is
-true while the contact is closed (`warmup`, `on`, `holdoff`).
-`relay4_closures` counts closes since boot. `relay4_wait_min_off` is true
-while a request is held in `off` until the minimum off-time elapses. `rom` is
-sixteen lowercase hex digits. `faults` lists active conditions: `OVERTEMP`
-(latched), `HEARTBEAT`, `SENSOR_LOSS`, `ON_TIME`.
+`state` (the field) is `OFF`, `ON`, or `FAULT`. `ON` means PWM is above 0.
+Warm-up, holdoff, and a min-off wait are `OFF` at this level; `relay4` is
+`off`, `warmup`, `on`, or `holdoff`. `duty` and `pwm` are the applied
+fraction, a number from 0 to 1 (0 except in `on`). `pending_duty` is the
+remembered command, also a number from 0 to 1. `relays` is an object of
+booleans, and a true value means that coil is on (the active-low GPIO is at
+GND). The keys are exactly `spare`, `inlet`, `outlet`, and `heater`.
+`heater` is true while relay 4's contact is closed (`warmup`, `on`,
+`holdoff`). The flat fields `fan_in`, `fan_out`, `relay_spare`, and
+`relay_heater` repeat those four booleans. `relay4_closures` is an integer
+count of closes since boot. `relay4_wait_min_off` is a boolean, true while a
+request is held in `off` until the minimum off-time elapses. `faults` is an
+array of strings: `OVERTEMP` (latched), `HEARTBEAT`, `SENSOR_LOSS`,
+`ON_TIME`. `uptime_s` and `rssi` are numbers. `rom` is sixteen lowercase hex
+digits.
 
-`temps` is one message per module, about 1 Hz, with a `sensors` array of the
-`{rom, c}` readings that succeeded. It is not a topic per ROM, and failed
-reads are left out rather than sent as null. The GUI repo
-(`idetic-atmospheric-chamber-gui` PR #3) parses that one array and currently
-requires exactly five entries, and it reads state from `chamber/m{N}/state`
-with a `relays` object. This firmware keeps `chamber/m{N}/status`.
+`temps` is one message per module, about 1 Hz. `sensors` is an array of
+`{rom, c}` for each sensor that returned a reading. The length is however
+many answered. Failed reads are omitted, and the array is not padded. There
+is no `/status` topic.
 
 OTA is refused while the contact is closed or a duty is pending (warm-up, on,
 holdoff, or a min-off wait). A flash that is accepted opens relay 4

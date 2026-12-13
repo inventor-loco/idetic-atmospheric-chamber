@@ -12,7 +12,7 @@ Documento complementario a la «Guía del laboratorio, Bloque II» (`Guia_Bloque
 
 **Público:** puesta en marcha de la pasarela de la cámara y, si se desea, preparación de una Pi 5 alineada con el Bloque II
 
-Esta guía no sustituye la «guía de preparación» ni los guiones P4 a P7 del paquete de código del Bloque II (`preparacion`, `P4`, `P5`, `P6`, `P7`). Aplica la misma plataforma (Raspberry Pi, Mosquitto, Node-RED, SQLite y FlowFuse Dashboard) al árbol de tópicos de la cámara atmosférica IDeTIC: `chamber/m{N}/temps`, `chamber/m{N}/status` y, reservados, `chamber/m{N}/cmd` y `chamber/all/cmd`. El panel de esta práctica es solo de consulta, como el de P7: la actuación y una interfaz de mando quedan fuera (en el máster, Bloque III).
+Esta guía no sustituye la «guía de preparación» ni los guiones P4 a P7 del paquete de código del Bloque II (`preparacion`, `P4`, `P5`, `P6`, `P7`). Aplica la misma plataforma (Raspberry Pi, Mosquitto, Node-RED, SQLite y FlowFuse Dashboard) al árbol de tópicos de la cámara atmosférica IDeTIC: `chamber/m{N}/temps`, `chamber/m{N}/state` y, reservados, `chamber/m{N}/cmd` y `chamber/all/cmd`. El panel de esta práctica es solo de consulta, como el de P7: la actuación y una interfaz de mando quedan fuera (en el máster, Bloque III).
 
 ## 1. Qué prescribe el Bloque II (resumen)
 
@@ -174,7 +174,7 @@ En el aula, el Bloque II define `nodo_a` / `nodo_b` (publicación de A y B), `no
 | Cuenta | Uso en la cámara |
 |---|---|
 | `m1` a `m5` | Cada ESP32 publica `chamber/mN/#` y puede suscribir `chamber/mN/cmd/#` y `chamber/all/cmd/#` |
-| `nodered_lectura` | Node-RED solo se suscribe a `chamber/+/temps` y `chamber/+/status` |
+| `nodered_lectura` | Node-RED solo se suscribe a `chamber/+/temps` y `chamber/+/state` |
 | `docente` | Observación y diagnóstico, sin publicar órdenes |
 
 ```bash
@@ -294,7 +294,7 @@ El esquema `$REPO/deploy/raspberry-pi/nodered/schema.sql` es el **mismo** que el
 **Tópicos de la cámara** (no se cambia el contrato de la cámara para adaptarlo al de P3):
 
 - `chamber/+/temps`: `{"sensors":[{"rom","c"}], "ts"}`. Cada sonda va con su ROM.
-- `chamber/+/status`: `{"state", "duty", "pwm", "fan_in", "fan_out", "relay_spare", "relay_heater", "faults", "uptime_s", "rssi", "fw"}`.
+- `chamber/+/state`: `{"state", "duty", "pwm", "relays":{"spare","inlet","outlet","heater"}, "fan_in", "fan_out", "relay_spare", "relay_heater", "faults", "uptime_s", "rssi", "fw"}`. Los cuatro valores de `relays` son booleanos.
 
 `ts` es el tiempo de arranque del ESP32 (`millis()/1000`), análogo al `uptime_ms` del Bloque II (tiempo desde el arranque, no una fecha). Si el nodo envía también `unix_ts` (NTP), se guarda en su columna. Node-RED añade siempre `recv_ts_utc` y `recv_ts_unix` en la recepción.
 
@@ -325,11 +325,11 @@ mosquitto_pub -h 127.0.0.1 -t chamber/m1/temps \
   -m '{"sensors":[{"rom":"28aabbccddeeff00","c":23.4},{"rom":"28aabbccddeeff01","c":23.5}],"ts":12}'
 ```
 
-En el Debug debe aparecer una escritura por sonda del mensaje. El panel debe mostrar esas filas. Compruebe también un `status`:
+En el Debug debe aparecer una escritura por sonda del mensaje. El panel debe mostrar esas filas. Compruebe también un `state`:
 
 ```bash
-mosquitto_pub -h 127.0.0.1 -t chamber/m1/status -r \
-  -m '{"state":"OFF","duty":0.0,"pwm":0.0,"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":false,"faults":[],"uptime_s":12,"rssi":-50,"fw":"0.1.0"}'
+mosquitto_pub -h 127.0.0.1 -t chamber/m1/state -r \
+  -m '{"state":"OFF","duty":0.0,"pwm":0.0,"relays":{"spare":false,"inlet":false,"outlet":false,"heater":false},"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":false,"faults":[],"uptime_s":12,"rssi":-50,"fw":"0.1.0"}'
 ```
 
 Consulta directa, como `iotlab`:

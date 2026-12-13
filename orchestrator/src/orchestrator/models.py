@@ -25,12 +25,22 @@ class Temps(BaseModel):
     ts: int
 
 
+class Relays(BaseModel):
+    """Logical coil states. True means the coil is on (active-low GPIO at GND)."""
+
+    spare: bool = False
+    inlet: bool = False
+    outlet: bool = False
+    heater: bool = False
+
+
 class Status(BaseModel):
-    """`chamber/m{N}/status` payload (retained)."""
+    """`chamber/m{N}/state` payload (retained)."""
 
     state: State
     duty: float = Field(ge=0.0, le=1.0, default=0.0)
     pwm: float = Field(ge=0.0, le=1.0, default=0.0)
+    relays: Relays = Field(default_factory=Relays)
     fan_in: bool = False
     fan_out: bool = False
     relay_spare: bool = False

@@ -20,9 +20,10 @@ PlatformIO + Arduino. Libraries: `OneWire`, `DallasTemperature`,
 ## What the module does
 It applies `cmd/heater`, `cmd/fan_in`, `cmd/fan_out`, and `cmd/spare`.
 It publishes one `temps` array per module about once a second (each DS18B20
-on GPIO 4 that returned a reading, tagged by ROM), and a `status` message
-with duty, the relay-4 phase, the remembered duty, the closure count, the
-other relays, faults, uptime, and RSSI. There is no PID and no session sequence.
+on GPIO 4 that returned a reading, tagged by ROM), and a retained `state` message on `chamber/m{N}/state` with duty, a `relays`
+object (`spare`, `inlet`, `outlet`, `heater`), the relay-4 phase, the
+remembered duty, the closure count, faults, uptime, and RSSI. There is no
+`/status` topic, no PID, and no session sequence.
 
 ## Relay 4
 GPIO 27 switches the 220 VAC mains input of this module's own 24 V supply.

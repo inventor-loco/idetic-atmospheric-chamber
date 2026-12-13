@@ -212,6 +212,6 @@ void loop() {
   s.uptime_s = now / 1000;
   s.rssi = WiFi.RSSI();
   s.limits_clamped = limits_clamped;
-  mqtt.publishStatus(s);
+  mqtt.publishState(s);
   digitalWrite(pins::STATUS_LED, mqtt.connected() ? HIGH : LOW);
 }

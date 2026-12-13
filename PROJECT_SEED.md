@@ -203,7 +203,7 @@ The module executes commands. It does not run purge, settle, or any other sessio
 
 Heater cut is PWM 0 first, then relay 4 opens immediately (no holdoff). The cut counts as an opening for the minimum off-time.
 
-**Telemetry:** about 1 Hz. One `temps` message per module, a `sensors` array of `{rom, c}` for each DS18B20 that read, plus `status` (applied duty, remembered duty, relay-4 phase, closure count, other relays, faults, uptime, RSSI).
+**Telemetry:** about 1 Hz. One `temps` message per module, a `sensors` array of `{rom, c}` for each DS18B20 that read, plus `state` on `chamber/m{N}/state` (applied duty, remembered duty, relay-4 phase, closure count, a `relays` object, faults, uptime, RSSI).
 
 ---
 
@@ -245,7 +245,7 @@ All topics under `chamber/`. Module IDs are `m1` … `m5`.
 | Topic | Payload (JSON) | Rate |
 |---|---|---|
 | `chamber/m{N}/temps` | `{"sensors":[{"rom":"28aabbccddeeff00","c":23.45}],"ts":1718000000}` | 1 Hz |
-| `chamber/m{N}/status` | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.42,"relay4":"warmup","relay4_closures":1,"relay4_wait_min_off":false,"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":3600,"rssi":-55,"limits_clamped":false}` | 1 Hz |
+| `chamber/m{N}/state` | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.42,"relay4":"warmup","relay4_closures":1,"relay4_wait_min_off":false,"relays":{"spare":false,"inlet":false,"outlet":false,"heater":true},"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":3600,"rssi":-55,"limits_clamped":false}` | 1 Hz |
 | `chamber/m{N}/fault` | `{"code": "OVERTEMP_ARRAY", "value": 62.3, "ts": ...}` | on event |
 
 ### 7.2 Pi → ESP32 (commands)
@@ -268,7 +268,7 @@ All topics under `chamber/`. Module IDs are `m1` … `m5`.
 | `chamber/all/cmd/stop` | `{}` | Heater duty 0 on every module. Fans unchanged. |
 | `chamber/all/cmd/heartbeat` | `{}` | Heartbeat for every module. |
 
-QoS: 1 for commands, 0 for telemetry. Retain flag set on `status` and last `setpoint`.
+QoS: 1 for commands, 0 for telemetry. Retain flag set on `state`. `relays` booleans are `spare`, `inlet`, `outlet`, `heater`; true means the coil is on. `temps.sensors` is variable length. There is no `status` topic.
 
 ---
 

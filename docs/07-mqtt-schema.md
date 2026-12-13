@@ -8,23 +8,28 @@ and
 [`firmware/esp32-module/src/mqtt_client.cpp`](../firmware/esp32-module/src/mqtt_client.cpp).
 
 All topics under `chamber/`. Module IDs `m1`…`m5`. Commands QoS 1. Telemetry QoS 0.
-`status` is retained.
+`state` is retained. There is no `status` topic.
 
 ## ESP32 → Pi
 
 | Topic | Payload |
 |---|---|
 | `chamber/m{N}/temps` | `{"sensors":[{"rom":"28aabbccddeeff00","c":23.45}],"ts":12}` |
-| `chamber/m{N}/status` | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.35,"relay4":"warmup","relay4_closures":3,"relay4_wait_min_off":false,"fan_in":false,"fan_out":true,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":12,"rssi":-55,"fw":"0.1.0","limits_clamped":false}` |
+| `chamber/m{N}/state` | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.35,"relay4":"warmup","relay4_closures":3,"relay4_wait_min_off":false,"relays":{"spare":false,"inlet":false,"outlet":true,"heater":true},"fan_in":false,"fan_out":true,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":12,"rssi":-55,"fw":"0.1.0","limits_clamped":false}` |
 | `chamber/m{N}/fault` | `{"code":"OVERTEMP","value":61.2,"ts":12}` |
 | `chamber/m{N}/ota` | `{"phase":"DOWNLOADING","progress":40,"version":"0.2.0"}` |
 
-`state` is `OFF`, `ON`, or `FAULT`. `ON` means the applied PWM is above 0.
-`duty` and `pwm` are that applied fraction. `pending_duty` is the remembered
-command. `relay4` is `off`, `warmup`, `on`, or `holdoff`. `relay4_closures`
-counts closes since boot. `relay4_wait_min_off` is a deferred close. `temps`
-is one array per module, not a topic per ROM. `rom` is sixteen lowercase hex
-digits. `faults` may contain `OVERTEMP`, `HEARTBEAT`, `SENSOR_LOSS`, `ON_TIME`.
+`state` (the field) is `OFF`, `ON`, or `FAULT`. `ON` means the applied PWM is
+above 0. `duty` and `pwm` are that fraction, a number from 0 to 1.
+`pending_duty` is the remembered command, the same range. `relays` is
+booleans `spare`, `inlet`, `outlet`, and `heater`. True means the coil is on
+and the active-low GPIO is at GND. `fan_in`, `fan_out`, `relay_spare`, and
+`relay_heater` repeat those four values. `relay4` is `off`, `warmup`, `on`,
+or `holdoff`. `relay4_closures` is an integer. `relay4_wait_min_off` is a
+boolean. `faults` is an array of strings and may contain `OVERTEMP`,
+`HEARTBEAT`, `SENSOR_LOSS`, `ON_TIME`. `temps.sensors` is one array per
+module, variable length, only the sensors that read. `rom` is sixteen
+lowercase hex digits. `c` is a number.
 
 ## Pi → ESP32
 

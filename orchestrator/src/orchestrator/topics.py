@@ -13,8 +13,8 @@ def temps(module_id: str) -> str:
     return f"chamber/{module_id}/temps"
 
 
-def status(module_id: str) -> str:
-    return f"chamber/{module_id}/status"
+def state(module_id: str) -> str:
+    return f"chamber/{module_id}/state"
 
 
 def fault(module_id: str) -> str:

@@ -118,9 +118,8 @@ void MqttClient::loop() {
 
 bool MqttClient::connected() const { return mqtt.connected(); }
 
-// One object on chamber/m{N}/temps, not a topic per ROM. Sensors that did not
-// read are omitted. The GUI parser wants exactly five {rom,c} entries; this
-// payload is however many devices answered.
+// One object on chamber/m{N}/temps, not a topic per ROM. The array length is
+// the number of sensors that returned a reading. It is not padded.
 void MqttClient::publishTemps(const SensorReadings& r, uint32_t ts) {
   JsonDocument doc;
   JsonArray sensors = doc["sensors"].to<JsonArray>();
@@ -139,7 +138,7 @@ void MqttClient::publishTemps(const SensorReadings& r, uint32_t ts) {
   mqtt.publish(t.c_str(), reinterpret_cast<uint8_t*>(buf), n, false);
 }
 
-void MqttClient::publishStatus(const StatusReport& s) {
+void MqttClient::publishState(const StatusReport& s) {
   JsonDocument doc;
   doc["state"] = s.state;
   doc["duty"] = s.duty;
@@ -148,6 +147,13 @@ void MqttClient::publishStatus(const StatusReport& s) {
   doc["relay4"] = s.relay4 ? s.relay4 : "off";
   doc["relay4_closures"] = s.relay4_closures;
   doc["relay4_wait_min_off"] = s.relay4_wait_min_off;
+  // Logical true: the coil is on, so the active-low GPIO is driven to GND.
+  // Key names match the GUI parser: spare, inlet, outlet, heater.
+  JsonObject relays = doc["relays"].to<JsonObject>();
+  relays["spare"] = s.relay_spare;
+  relays["inlet"] = s.fan_in;
+  relays["outlet"] = s.fan_out;
+  relays["heater"] = s.relay_heater;
   doc["fan_in"] = s.fan_in;
   doc["fan_out"] = s.fan_out;
   doc["relay_spare"] = s.relay_spare;
@@ -163,7 +169,7 @@ void MqttClient::publishStatus(const StatusReport& s) {
   doc["limits_clamped"] = s.limits_clamped;
   char buf[768];
   size_t n = serializeJson(doc, buf, sizeof(buf));
-  String t = base() + "/status";
+  String t = base() + "/state";
   mqtt.publish(t.c_str(), reinterpret_cast<uint8_t*>(buf), n, true);
 }
 

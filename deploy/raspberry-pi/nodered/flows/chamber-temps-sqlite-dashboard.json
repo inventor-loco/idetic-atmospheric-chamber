@@ -4,7 +4,7 @@
         "type": "tab",
         "label": "Camara IDeTIC SQLite",
         "disabled": false,
-        "info": "Complemento al Bloque II (CURSO-IOT): suscribe chamber/+/temps y chamber/+/status, guarda cada lectura en SQLite (mismo esquema que deploy/raspberry-pi/logger/mqtt_sqlite_logger.py, WAL) y muestra las 25 filas mas recientes en FlowFuse Dashboard (/dashboard/laboratorio). Panel de consulta, sin autoridad de mando."
+        "info": "Complemento al Bloque II (CURSO-IOT): suscribe chamber/+/temps y chamber/+/state, guarda cada lectura en SQLite (mismo esquema que deploy/raspberry-pi/logger/mqtt_sqlite_logger.py, WAL) y muestra las 25 filas mas recientes en FlowFuse Dashboard (/dashboard/laboratorio). Panel de consulta, sin autoridad de mando."
     },
     {
         "id": "broker_local",
@@ -232,7 +232,7 @@
         "type": "mqtt in",
         "z": "tab_chamber",
         "name": "status",
-        "topic": "chamber/+/status",
+        "topic": "chamber/+/state",
         "qos": "0",
         "datatype": "auto-detect",
         "broker": "broker_local",

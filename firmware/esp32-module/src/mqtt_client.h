@@ -45,7 +45,7 @@ class MqttClient {
   bool connected() const;
 
   void publishTemps(const SensorReadings& r, uint32_t ts);
-  void publishStatus(const StatusReport& s);
+  void publishState(const StatusReport& s);
   void publishFault(const char* code, float value, uint32_t ts);
   void publishOta(const char* phase, int progress, const char* err, const char* version);
 

@@ -63,7 +63,7 @@ class MqttBridge:
 
         if kind == "temps":
             self._manager.update_temps(module_id, Temps(**data))
-        elif kind == "status":
+        elif kind == "state":
             self._manager.update_status(module_id, Status(**data))
         elif kind == "fault":
             self._manager.update_fault(module_id, Fault(**data))
