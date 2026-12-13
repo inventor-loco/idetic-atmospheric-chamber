@@ -53,7 +53,7 @@ cámara el array de Cn² y la sonda de control están en el mismo bus
 | Función | GPIO | Cómo se distingue |
 |---|---|---|
 | Todos los DS18B20 | 4 | `pins::CTRL_SENSOR_1WIRE` |
-| Sonda de control | 4 | ROM en `CTRL_SENSOR_ROM`. Cuál es, todavía TODO. |
+| Sonda de control | 4 | En la práctica, un ROM de la tabla. El módulo de la cámara no tiene sonda de control: publica cada ROM. |
 | Array, de abajo arriba | 4 | El resto de ROM del mismo bus |
 
 No hay bus en GPIO 5. El PWM del calentador (GPIO 23) y los relés no se usan en esta práctica.

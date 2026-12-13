@@ -144,6 +144,14 @@ def rows_from_temps(module_id: str, topic: str, payload: dict, raw: str, recv: d
             raw,
         )
 
+    sensors = payload.get("sensors")
+    if isinstance(sensors, list):
+        rows = []
+        for i, item in enumerate(sensors):
+            if not isinstance(item, dict):
+                continue
+            rows.append(pack(i, str(item.get("rom") or "rom"), item.get("c")))
+        return rows
     rows = [pack(-1, "ctrl", payload.get("ctrl"))]
     for i, value in enumerate(array):
         rows.append(pack(i, "array", value))
@@ -218,8 +226,8 @@ def build_client(args, conn: sqlite3.Connection) -> mqtt.Client:
             log.error("broker refused the connection: %s", reason_code)
             return
         client.subscribe("chamber/+/temps", qos=0)
-        client.subscribe("chamber/+/status", qos=0)
-        log.info("connected; subscribed to chamber/+/temps and chamber/+/status")
+        client.subscribe("chamber/+/state", qos=0)
+        log.info("connected; subscribed to chamber/+/temps and chamber/+/state")
 
     def on_message(client, userdata, message):
         recv = datetime.now(timezone.utc)
@@ -248,7 +256,7 @@ def build_client(args, conn: sqlite3.Connection) -> mqtt.Client:
                 payload.get("ts"),
                 payload.get("unix_ts"),
             )
-        elif kind == "status":
+        elif kind == "state":
             insert_status(conn, module_id, payload, raw, recv)
 
     client.on_connect = on_connect

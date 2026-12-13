@@ -28,8 +28,9 @@ registro no sea solo un contador.
 
 ## Marco breve
 
-La cámara corta el calentador si el MQTT lleva más de 30 s perdido
-(`MQTT_TIMEOUT_MS` en `board_config.h`, texto en `PROJECT_SEED.md` §5).
+La cámara corta el calentador si falta el latido del Pi
+(`HEARTBEAT_TIMEOUT_MS` en `board_config.h`, hoy un placeholder). No mueve
+los ventiladores. Esta práctica sigue usando su propio `SAFE_OFF` de aula.
 También corta por `cmd/stop` y por el broadcast `chamber/all/cmd/stop`.
 El estado `SAFE_OFF` se queda enclavado: volver el broker no rearma el
 calentador; hace falta un comando nuevo.

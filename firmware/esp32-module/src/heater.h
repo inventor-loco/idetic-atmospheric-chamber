@@ -1,44 +1,42 @@
-// heater.h — NiChrome heater PWM drive + PID control (PROJECT_SEED §4.2, §5).
+// heater.h — open-loop NiChrome duty and relay 4 sequencing.
+// Relay 4 switches the 220 VAC input of this module's 24 V supply.
+// No PID. The Pi chooses the duty. ARCHITECTURE.md.
 #pragma once
 #include <stdint.h>
-
-struct PidGains {
-  float kp = 5.0f;
-  float ki = 0.1f;
-  float kd = 0.0f;
-};
+#include "board_config.h"
+#include "relay4_sm.h"
 
 class Heater {
  public:
-  // Configures LEDC on pins::HEATER_PWM and forces duty to 0.
-  // Holds the 24 V heater-supply relay (digital output) off. Call once in setup().
-  // Hardware gate pulldown guarantees OFF before this runs (PROJECT_SEED §8).
+  // Relay 4 OFF before pinMode, LEDC at duty 0, phase OFF. Call once from setup().
   void begin();
 
-  // Open-loop: set duty 0.0..1.0 directly (bench testing / manual mode).
-  void setDuty(float duty01);
+  // Copy the effective warm-up, holdoff, and minimum off-time.
+  void setTiming(const Relay4Timing& timing);
 
-  // Closed-loop: set target control-sensor temperature in °C.
-  void setSetpoint(float target_c);
+  // duty > 0 starts or updates the relay-4 sequence. duty == 0 forces PWM 0
+  // and, from warm-up or on, enters holdoff. The contact is not opened here.
+  void setDuty(float duty01, uint32_t now);
 
-  // Run one PID step against the latest control-sensor reading.
-  // Returns the duty applied (0.0..1.0). Call at CONTROL_PERIOD_MS cadence.
-  float update(float ctrl_temp_c, float dt_s);
+  // Advance warm-up, holdoff, and a deferred minimum-off close. No delay().
+  void tick(uint32_t now);
 
-  // Immediately force duty to 0 and deassert the 24 V supply relay.
-  // Always safe to call.
-  void cutoff();
+  // Safety cut: PWM 0, then open relay 4 immediately. Counts as an opening.
+  void cut(uint32_t now);
 
-  void   setGains(const PidGains& g) { gains_ = g; }
-  float  duty() const { return duty_; }
+  float pwm() const { return machine_.pwm; }
+  float duty() const { return machine_.pwm; }
+  float pendingDuty() const { return machine_.pending_duty; }
+  bool supplyOn() const { return machine_.relay_closed; }
+  Relay4Phase relay4Phase() const { return machine_.phase; }
+  const char* relay4Name() const { return relay4PhaseName(machine_.phase); }
+  uint32_t relay4Closures() const { return machine_.closures; }
+  bool relay4WaitMinOff() const { return machine_.wait_min_off; }
 
  private:
-  void   applyDuty_(float duty01);
+  void writePwm_(float duty01);
+  void applyOutputs_();
 
-  PidGains gains_;
-  float setpoint_c_ = 0.0f;
-  float duty_       = 0.0f;
-  float integral_   = 0.0f;
-  float prev_err_   = 0.0f;
-  bool  closed_loop_ = false;
+  Relay4Machine machine_{};
+  Relay4Timing timing_{SUPPLY_WARMUP_MS, RELAY_HOLDOFF_MS, RELAY_MIN_OFF_MS};
 };
