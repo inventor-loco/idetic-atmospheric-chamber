@@ -35,17 +35,21 @@ Each module's **ESP32** talks **MQTT** to a **Raspberry Pi 5**. The Pi serves
 an HTML site. A PC is only a browser. The picture is
 [`docs/architecture.svg`](docs/architecture.svg).
 
-- **Turbulence generation** — a serpentined **NiChrome heater wire** on the
-  module floor. PWM is GPIO 23 through an MCP1407 and an IRFZ44, off a 24 V
-  Meanwell PSU (that supply is switched by relay 4). The 12 V gate-driver rail
-  is always on. This creates thermal convection and refractive-index fluctuations.
+- **Turbulence generation** — a 200 cm loop of 20 swg 80/20 **NiChrome** (RS
+  714-1723) on the module floor, about 3.3 Ω and about 175 W at 24 V full duty
+  (calculated). PWM is GPIO 23 through an MCP1407 and an IRFZ44. Relay 4
+  switches the 220 VAC mains input of that module's own 24 V Meanwell supply,
+  not the 24 V output. The 12 V gate-driver rail is always on.
 - **Characterization** — a vertical array of **5 DS18B20** sensors on the side
   wall estimates **Cn²** from the temperature structure function `D_T(r)`.
-- **Open-loop heater** — the Pi sets the duty. The ESP32 safety layer can cut
-  it (PWM 0, then relay 4 off) and does not move the fans. Limits are placeholders.
+- **Open-loop heater** — the Pi sets the duty. Relay 4 waits out a warm-up
+  before PWM, and a holdoff before it opens, so the switching supply is not
+  power-cycled on every change. A safety cut still forces PWM 0 and opens
+  relay 4 immediately, and does not move the fans. Limits are placeholders.
 - **Fans** — inlet fans (GPIO 25, `cmd/fan_in`) mix the gases inside the chamber. Outlet fans (GPIO 26, `cmd/fan_out`) discharge them. The ESP32 has its own supply (for example a USB hub).
 - **Orchestration** — the Pi hosts **Mosquitto**, the session sequences, Cn²,
-  logs, soft limits, and the **HTML site**.
+  logs, soft limits, and the **HTML site**. Each module has its own supply, so
+  heaters may run together. The fog machine is manual; the operator logs the fill.
 
 ### Scientific targets
 | Quantity | Target |
@@ -146,9 +150,12 @@ are **non-negotiable** and apply on the bench as well as in final operation:
 
 - **85 °C thermal fuse** in series with every heater — never power a heater without it.
 - **10 kΩ MOSFET gate pulldown** — heater is OFF at boot, reset, and firmware update.
-- **10 A input fuse** per module on the 24 V rail.
+- **Fuse of about 10 A** on the 24 V output, at the supply, per module.
+- Mains stays in its own covered section of the box. Protective earth goes to
+  the supply. Relay 4 is rated 250 VAC 10 A. An NTC inrush limiter is optional
+  if the contacts stick.
 - Firmware hard limits are placeholders. A trip sets PWM to 0 and then opens
-  relay 4. Fans stay as last commanded. See [`docs/04-safety.md`](docs/04-safety.md).
+  relay 4 immediately. Fans stay as last commanded. See [`docs/04-safety.md`](docs/04-safety.md).
 - NiChrome ≥ 8 cm from any PMMA surface, on ceramic standoffs.
 
 ---

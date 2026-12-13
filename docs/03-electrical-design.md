@@ -9,7 +9,7 @@ The map is the **ESP32 DevKit V1 (30-pin)** wiring. A different ESP32 module
 may need different pins; change `board_config.h` only.
 
 ## Power rails
-- **24 V (UHP-200-24):** heater circuit. Relay 4 (GPIO 27) switches this supply. Inline 10 A fuse + 85 °C thermal fuse on the heater leg.
+- **24 V (UHP-200-24):** heater circuit, one supply per module. Relay 4 (GPIO 27) switches the 220 VAC mains input of that supply, not the 24 V output. A fuse of about 10 A sits on the 24 V output, at the supply, plus the 85 °C thermal fuse on the heater leg. Mains stays in its own covered section of the box; protective earth connects to the supply; the relay module is rated 250 VAC 10 A.
 - **12 V (TXN 35-112):** MCP1407 gate-driver supply. This rail is always on. It is not switched.
 - **ESP32:** its own supply (for example a USB hub). Not the 12 V rail and not 5 V from the control box.
 - Rails **share GND** (star-tied per module) so the MOSFET source and the ESP32 agree.
@@ -27,7 +27,7 @@ Digital outputs. GPIO 25 is the inlet-fan relay, not the heater PWM pin.
 | 1 | 33 | Unused / spare |
 | 2 | 25 | Inlet fans (`cmd/fan_in`, mix gases inside) |
 | 3 | 26 | Outlet fans (`cmd/fan_out`, clear-up / discharge) |
-| 4 | 27 | 24 V supply for the heater circuit |
+| 4 | 27 | 220 VAC mains input of this module's 24 V supply |
 
 Coil polarity was not in the confirmed map. See [`PROJECT_SEED.md` §11](../PROJECT_SEED.md).
 

@@ -25,7 +25,7 @@ constexpr int CTRL_SENSOR_1WIRE   = 4;   // every DS18B20, 4.7 kΩ pull-up to 3V
 constexpr int RELAY1_SPARE        = 33;  // unused / spare, digital output
 constexpr int RELAY2_INLET_FANS   = 25;  // inlet fans: mix gases inside the chamber
 constexpr int RELAY3_OUTLET_FANS  = 26;  // outlet fans: clear-up / discharge gases
-constexpr int RELAY4_HEATER_24V   = 27;  // 24 V supply for the heater circuit
+constexpr int RELAY4_HEATER_24V   = 27;  // mains input of this module's 24 V supply
 constexpr int STATUS_LED          = 2;   // onboard LED on the DevKit V1
 }  // namespace pins
 
@@ -59,6 +59,18 @@ constexpr float    MAX_DUTY                 = 1.0f;      // TODO absolute ceilin
 constexpr uint32_t MAX_HEATER_ON_MS         = 3600000;   // TODO continuous on
 constexpr uint32_t HEARTBEAT_TIMEOUT_MS     = 10000;     // TODO placeholder
 constexpr uint32_t SENSOR_LOSS_TIMEOUT_MS   = 10000;     // TODO placeholder
+
+// Relay 4 switches the 220 VAC mains input of this module's own 24 V 8.4 A
+// switching supply. It does not switch the 24 V output. Closing it power-cycles
+// the supply (inrush and start-up). These three are placeholders, TODO: Vicente
+// tunes them on the bench. cmd/limits must not shorten warmup or min-off below
+// these compiled values. Holdoff is wear management, not a safety floor: it may
+// move either way inside [RELAY_HOLDOFF_MIN_MS, RELAY_HOLDOFF_MAX_MS].
+constexpr uint32_t SUPPLY_WARMUP_MS         = 1000;      // TODO ms before PWM
+constexpr uint32_t RELAY_HOLDOFF_MS         = 60000;     // TODO ms, stay closed after PWM 0
+constexpr uint32_t RELAY_MIN_OFF_MS         = 5000;      // TODO ms between openings
+constexpr uint32_t RELAY_HOLDOFF_MIN_MS     = 10000;     // 10 s
+constexpr uint32_t RELAY_HOLDOFF_MAX_MS     = 600000;    // 10 min
 
 constexpr uint32_t CONTROL_PERIOD_MS = 1000;  // DS18B20 publish cadence
 constexpr int      MAX_DS18B20       = 8;

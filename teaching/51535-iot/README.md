@@ -66,7 +66,7 @@ El mapa confirmado del módulo (ESP32 DevKit V1) está en
 [`firmware/esp32-module/include/board_config.h`](../../firmware/esp32-module/include/board_config.h)
 y en `PROJECT_SEED.md` §4.5: PWM del calentador en GPIO 23, relé 1 (spare) en
 GPIO 33, ventiladores de entrada en GPIO 25, ventiladores de salida en
-GPIO 26, alimentación de 24 V del calentador en GPIO 27, bus DS18B20 en
+GPIO 26, entrada de red de la fuente de 24 V del calentador en GPIO 27 (relé 4), bus DS18B20 en
 GPIO 4 (pull-up 4,7 kΩ a 3V3). El carril de 12 V del driver de puerta está
 siempre encendido. Otro módulo ESP32 puede necesitar otro cableado; los
 números están solo en ese header.

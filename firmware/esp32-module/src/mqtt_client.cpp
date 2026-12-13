@@ -53,6 +53,9 @@ Command decode(const String& topic, const JsonDocument& doc) {
                 c.limits.heartbeat_timeout_ms);
     readLimitMs(doc, "sensor_loss_timeout_ms", c.limits.has_sensor_loss,
                 c.limits.sensor_loss_timeout_ms);
+    readLimitMs(doc, "supply_warmup_ms", c.limits.has_warmup, c.limits.supply_warmup_ms);
+    readLimitMs(doc, "relay_min_off_ms", c.limits.has_min_off, c.limits.relay_min_off_ms);
+    readLimitMs(doc, "relay_holdoff_ms", c.limits.has_holdoff, c.limits.relay_holdoff_ms);
   } else if (topic.endsWith("/cmd/stop")) {
     c.type = Command::STOP;
   } else if (topic.endsWith("/cmd/ota")) {
@@ -81,7 +84,7 @@ void MqttClient::begin(CommandHandler on_command) {
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   mqtt.setServer(MQTT_HOST, MQTT_PORT);
-  mqtt.setBufferSize(512);
+  mqtt.setBufferSize(768);
   mqtt.setCallback([](char* topic, uint8_t* payload, unsigned int len) {
     if (!g_self) return;
     JsonDocument doc;
@@ -115,6 +118,9 @@ void MqttClient::loop() {
 
 bool MqttClient::connected() const { return mqtt.connected(); }
 
+// One object on chamber/m{N}/temps, not a topic per ROM. Sensors that did not
+// read are omitted. The GUI parser wants exactly five {rom,c} entries; this
+// payload is however many devices answered.
 void MqttClient::publishTemps(const SensorReadings& r, uint32_t ts) {
   JsonDocument doc;
   JsonArray sensors = doc["sensors"].to<JsonArray>();
@@ -138,6 +144,10 @@ void MqttClient::publishStatus(const StatusReport& s) {
   doc["state"] = s.state;
   doc["duty"] = s.duty;
   doc["pwm"] = s.duty;
+  doc["pending_duty"] = s.pending_duty;
+  doc["relay4"] = s.relay4 ? s.relay4 : "off";
+  doc["relay4_closures"] = s.relay4_closures;
+  doc["relay4_wait_min_off"] = s.relay4_wait_min_off;
   doc["fan_in"] = s.fan_in;
   doc["fan_out"] = s.fan_out;
   doc["relay_spare"] = s.relay_spare;
@@ -151,7 +161,7 @@ void MqttClient::publishStatus(const StatusReport& s) {
   doc["rssi"] = s.rssi;
   doc["fw"] = CHAMBER_FW_VERSION;
   doc["limits_clamped"] = s.limits_clamped;
-  char buf[512];
+  char buf[768];
   size_t n = serializeJson(doc, buf, sizeof(buf));
   String t = base() + "/status";
   mqtt.publish(t.c_str(), reinterpret_cast<uint8_t*>(buf), n, true);

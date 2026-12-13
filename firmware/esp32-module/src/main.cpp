@@ -33,10 +33,16 @@ Command ota_req;
 
 HardLimits hardLimits() {
   return {HARD_TEMP_MAX_C, MAX_DUTY, MAX_HEATER_ON_MS, HEARTBEAT_TIMEOUT_MS,
-          SENSOR_LOSS_TIMEOUT_MS};
+          SENSOR_LOSS_TIMEOUT_MS, SUPPLY_WARMUP_MS, RELAY_MIN_OFF_MS, RELAY_HOLDOFF_MS};
 }
 
 HardLimits effective = {};
+
+void pushTiming() {
+  heater.setTiming({effective.supply_warmup_ms, effective.relay_holdoff_ms,
+                    effective.relay_min_off_ms});
+}
+
 SensorReadings last = {};
 
 uint32_t ageMs(uint32_t since, uint32_t now) { return now - since; }
@@ -47,18 +53,35 @@ SafetyView viewAt(uint32_t now) {
   v.max_valid_c = last.max_valid_c;
   v.ms_since_valid = ageMs(last_valid_ms, now);
   v.ms_since_heartbeat = ageMs(last_heartbeat_ms, now);
-  v.heater_on = heater.duty() > 0.0f;
+  v.heater_on = heater.pwm() > 0.0f;
   v.heater_on_ms = v.heater_on ? ageMs(heater_on_since, now) : 0;
   v.latched = latched;
   return v;
 }
 
-void noteHeater(float duty, uint32_t now) {
-  if (duty > 0.0f) {
+void noteHeater(uint32_t now) {
+  if (heater.pwm() > 0.0f) {
     if (heater_on_since == 0) heater_on_since = now;
   } else {
     heater_on_since = 0;
   }
+}
+
+SafetyDecision applySafety(uint32_t now) {
+  SafetyDecision d = evaluateSafetyPolicy(effective, viewAt(now));
+  latched = d.latch;
+  if (!d.cut_heater) return d;
+  const bool busy = heater.pwm() > 0.0f || heater.supplyOn() || heater.pendingDuty() > 0.0f ||
+                    heater.relay4WaitMinOff();
+  if (!busy) return d;
+  const float value = last.max_valid_c;
+  heater.cut(now);
+  noteHeater(now);
+  if (d.active & FAULT_OVERTEMP) mqtt.publishFault("OVERTEMP", value, now / 1000);
+  else if (d.active & FAULT_HEARTBEAT) mqtt.publishFault("HEARTBEAT", 0.0f, now / 1000);
+  else if (d.active & FAULT_SENSOR_LOSS) mqtt.publishFault("SENSOR_LOSS", 0.0f, now / 1000);
+  else if (d.active & FAULT_ON_TIME) mqtt.publishFault("ON_TIME", 0.0f, now / 1000);
+  return d;
 }
 
 bool heaterAllowed(uint32_t now) {
@@ -75,8 +98,8 @@ void onCommand(const Command& c) {
     case Command::HEATER: {
       if (c.duty > 0.0f && !heaterAllowed(now)) break;
       const float duty = clampDuty(c.duty, effective.max_duty);
-      heater.setDuty(duty);
-      noteHeater(heater.duty(), now);
+      heater.setDuty(duty, now);
+      noteHeater(now);
       break;
     }
     case Command::FAN_IN:
@@ -97,15 +120,16 @@ void onCommand(const Command& c) {
     case Command::LIMITS: {
       LimitUpdate u = applyLimits(hardLimits(), effective, c.limits);
       effective = u.effective;
+      pushTiming();
       if (u.clamped) limits_clamped = true;
       break;
     }
     case Command::STOP:
-      heater.cutoff();
-      noteHeater(0.0f, now);
+      heater.setDuty(0.0f, now);
+      noteHeater(now);
       break;
     case Command::OTA:
-      if (heater.duty() == 0.0f) {
+      if (heater.pwm() == 0.0f && !heater.supplyOn() && !(heater.pendingDuty() > 0.0f)) {
         ota_req = c;
         ota_pending = true;
       } else {
@@ -119,7 +143,7 @@ void onCommand(const Command& c) {
 
 State reportedState() {
   if (latched & FAULT_OVERTEMP) return State::FAULT;
-  if (heater.duty() > 0.0f) return State::ON;
+  if (heater.pwm() > 0.0f) return State::ON;
   return State::OFF;
 }
 }  // namespace
@@ -134,6 +158,7 @@ void setup() {
 
   sensors.begin();
   heater.begin();
+  pushTiming();
   fan.begin();
   mqtt.begin(onCommand);
   ota.begin([](const char* phase, int progress, const char* err) {
@@ -147,37 +172,38 @@ void loop() {
 
   if (ota_pending) {
     ota_pending = false;
-    heater.cutoff();
-    noteHeater(0.0f, millis());
+    const uint32_t now = millis();
+    heater.cut(now);
+    noteHeater(now);
     ota.run(ota_req.ota_url, ota_req.ota_md5, ota_req.ota_size);
     return;
   }
 
-  const uint32_t now = millis();
-  if (now - last_publish_ms < CONTROL_PERIOD_MS) return;
+  uint32_t now = millis();
+  heater.tick(now);
+  noteHeater(now);
+
+  if (now - last_publish_ms < CONTROL_PERIOD_MS) {
+    applySafety(now);
+    return;
+  }
   last_publish_ms = now;
 
   last = sensors.read();
+  now = millis();
   if (last.any_valid) last_valid_ms = now;
-
-  SafetyDecision d = evaluateSafetyPolicy(effective, viewAt(now));
-  latched = d.latch;
-  if (d.cut_heater) {
-    const bool was_on = heater.duty() > 0.0f;
-    heater.cutoff();
-    noteHeater(0.0f, now);
-    if (was_on) {
-      if (d.active & FAULT_OVERTEMP) mqtt.publishFault("OVERTEMP", last.max_valid_c, now / 1000);
-      else if (d.active & FAULT_HEARTBEAT) mqtt.publishFault("HEARTBEAT", 0.0f, now / 1000);
-      else if (d.active & FAULT_SENSOR_LOSS) mqtt.publishFault("SENSOR_LOSS", 0.0f, now / 1000);
-      else if (d.active & FAULT_ON_TIME) mqtt.publishFault("ON_TIME", 0.0f, now / 1000);
-    }
-  }
+  heater.tick(now);
+  noteHeater(now);
+  const SafetyDecision d = applySafety(now);
 
   mqtt.publishTemps(last, now / 1000);
   StatusReport s;
   s.state = stateName(reportedState());
-  s.duty = heater.duty();
+  s.duty = heater.pwm();
+  s.pending_duty = heater.pendingDuty();
+  s.relay4 = heater.relay4Name();
+  s.relay4_closures = heater.relay4Closures();
+  s.relay4_wait_min_off = heater.relay4WaitMinOff();
   s.fan_in = fan.inletOn();
   s.fan_out = fan.outletOn();
   s.relay_spare = fan.spareOn();

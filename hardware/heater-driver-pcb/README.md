@@ -59,7 +59,7 @@ flowchart LR
   FET["IRFZ44(N)<br/>off-board, low-side"]
   HEAT["NiChrome rail<br/>24 V, about 8 A"]
   OW["DS18B20 bus<br/>GPIO4, 4.7 kΩ to 3V3"]
-  REL["Relays<br/>33 spare · 25 inlet<br/>26 outlet · 27 heater 24 V"]
+  REL["Relays<br/>33 spare · 25 inlet<br/>26 outlet · 27 supply mains"]
   ESP -->|"GPIO23 PWM"| DRV
   DRV -->|"R4, 10 ohm"| FET
   FET --> HEAT
@@ -73,7 +73,7 @@ Supplies, and the passives around the driver:
 |---|---|
 | ESP32 | Own supply, for example a USB hub. Not 12 V and not 5 V from the control box. |
 | 12 V | MCP1407 VDD, always on (not switched), decoupled by C2 (electrolytic; value not recorded) |
-| 24 V | NiChrome rail, low-side switched by the off-board IRFZ44(N). Relay 4 (GPIO27) switches this supply. |
+| 24 V | NiChrome rail, low-side switched by the off-board IRFZ44(N). Relay 4 (GPIO27) switches the 220 VAC mains input of this supply, not the 24 V output. |
 | Common ground | Joined off the board, between the supplies |
 
 R2 (10 kΩ) pulls the MCP1407 input down to GND. R3 (10 kΩ) pulls the MOSFET
@@ -93,7 +93,7 @@ put heater PWM on GPIO25; that pin is the inlet-fan relay.
 | Relay 1, spare | 33 | Header. Unused. Digital output. |
 | Relay 2, inlet fans | 25 | Header. Digital output, not LEDC. |
 | Relay 3, outlet fans | 26 | Header. Digital output. |
-| Relay 4, 24 V heater supply | 27 | Header. Switches the 24 V supply for the heater circuit. |
+| Relay 4, mains input of the 24 V supply | 27 | Header. Switches 220 VAC into this module's own 24 V supply. Not the 24 V output. |
 | 12 V gate-driver supply | — | MCP1407 VDD. Always on, not switched. |
 
 Relays are active-low. ON drives the pin to GND. The chamber firmware and the
@@ -118,8 +118,8 @@ The 5-way screw terminal is split by the copper, not by a second connector:
 | 2 on the right | 12 V input, GND | J2-1, J2-2 |
 | 1 separate pin | Gate output to the IRFZ44 gate | J4 |
 
-Relay header, top to bottom, as labelled: 3V3, GPIO27 (relay 4, 24 V heater
-supply), GPIO26 (relay 3, outlet fans), GPIO25 (relay 2, inlet fans), GPIO33
+Relay header, top to bottom, as labelled: 3V3, GPIO27 (relay 4, 220 VAC mains
+input of the 24 V supply), GPIO26 (relay 3, outlet fans), GPIO25 (relay 2, inlet fans), GPIO33
 (relay 1, spare), GND (J3). A blue wire on the labelled figure jumps ESP32 3V3 to J1-3 (3V3),
 and the left-row ESP32 GND is labelled as wired to J3 pin 6.
 
@@ -434,7 +434,7 @@ What it does:
 | Item | Sketch value |
 |---|---|
 | Serial | 115200 baud |
-| Relays | GPIO33 spare, GPIO25 inlet fans, GPIO26 outlet fans, GPIO27 24 V heater supply, in that order (relay 1 is GPIO33). Active-low, confirmed. 1000 ms on, 300 ms pause. |
+| Relays | GPIO33 spare, GPIO25 inlet fans, GPIO26 outlet fans, GPIO27 mains input of the 24 V supply, in that order (relay 1 is GPIO33). Active-low, confirmed. 1000 ms on, 300 ms pause. |
 | 1-Wire | GPIO4. Scratchpad test pattern TH = 0x55, TL = 0xAA, config 0x7F (12-bit). Copy to EEPROM is off. |
 | PWM | GPIO23, 1 kHz, 8-bit (duty 0…255), LEDC channel 0 on core 2.x. Core 3 and later use `ledcAttach` / `ledcWrite` on the pin. |
 | Morse | Text `HAPPY 2027`. Unit 150 ms. Each mark uses a fresh random duty from 25 % to 100 %. PWM is left at 0 afterwards. |
@@ -534,7 +534,7 @@ temperature of 85.0 °C with raw scratchpad word 0x0550 is annotated
 print `PARASITE power` instead of `external power (normal)`.
 
 The relay sweep order (GPIO33 spare, then GPIO25 inlet, then GPIO26 outlet,
-then GPIO27 heater 24 V) is the sketch order. It is not top-to-bottom on the
+then GPIO27 mains input of the 24 V supply) is the sketch order. It is not top-to-bottom on the
 header. Top-to-bottom on the labelled header is 3V3, GPIO27, GPIO26, GPIO25,
 GPIO33, GND.
 

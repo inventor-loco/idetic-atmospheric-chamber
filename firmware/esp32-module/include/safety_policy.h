@@ -3,6 +3,7 @@
 #pragma once
 
 #include <stdint.h>
+#include "board_config.h"
 
 struct HardLimits {
   float temp_max_c;
@@ -10,6 +11,9 @@ struct HardLimits {
   uint32_t max_heater_on_ms;
   uint32_t heartbeat_timeout_ms;
   uint32_t sensor_loss_timeout_ms;
+  uint32_t supply_warmup_ms;
+  uint32_t relay_min_off_ms;
+  uint32_t relay_holdoff_ms;
 };
 
 struct LimitRequest {
@@ -23,6 +27,12 @@ struct LimitRequest {
   uint32_t heartbeat_timeout_ms;
   bool has_sensor_loss;
   uint32_t sensor_loss_timeout_ms;
+  bool has_warmup;
+  uint32_t supply_warmup_ms;
+  bool has_min_off;
+  uint32_t relay_min_off_ms;
+  bool has_holdoff;
+  uint32_t relay_holdoff_ms;
 };
 
 struct LimitUpdate {
@@ -106,6 +116,37 @@ inline LimitUpdate applyLimits(const HardLimits& hard, const HardLimits& current
       out.clamped = true;
     } else {
       out.effective.sensor_loss_timeout_ms = req.sensor_loss_timeout_ms;
+    }
+  }
+  // Longer warm-up and longer minimum off-time are the safe direction.
+  // A request below the compiled value is clamped up to that value.
+  if (req.has_warmup) {
+    if (req.supply_warmup_ms < hard.supply_warmup_ms) {
+      out.effective.supply_warmup_ms = hard.supply_warmup_ms;
+      out.clamped = true;
+    } else {
+      out.effective.supply_warmup_ms = req.supply_warmup_ms;
+    }
+  }
+  if (req.has_min_off) {
+    if (req.relay_min_off_ms < hard.relay_min_off_ms) {
+      out.effective.relay_min_off_ms = hard.relay_min_off_ms;
+      out.clamped = true;
+    } else {
+      out.effective.relay_min_off_ms = req.relay_min_off_ms;
+    }
+  }
+  // Holdoff is contact wear, not a safety floor. Either direction is accepted
+  // inside [RELAY_HOLDOFF_MIN_MS, RELAY_HOLDOFF_MAX_MS].
+  if (req.has_holdoff) {
+    if (req.relay_holdoff_ms < RELAY_HOLDOFF_MIN_MS) {
+      out.effective.relay_holdoff_ms = RELAY_HOLDOFF_MIN_MS;
+      out.clamped = true;
+    } else if (req.relay_holdoff_ms > RELAY_HOLDOFF_MAX_MS) {
+      out.effective.relay_holdoff_ms = RELAY_HOLDOFF_MAX_MS;
+      out.clamped = true;
+    } else {
+      out.effective.relay_holdoff_ms = req.relay_holdoff_ms;
     }
   }
   return out;

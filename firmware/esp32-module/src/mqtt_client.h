@@ -22,6 +22,10 @@ struct Command {
 struct StatusReport {
   const char* state;
   float duty;
+  float pending_duty;
+  const char* relay4;
+  uint32_t relay4_closures;
+  bool relay4_wait_min_off;
   bool fan_in;
   bool fan_out;
   bool relay_spare;

@@ -6,15 +6,18 @@
 #include <stdlib.h>
 
 static int failures = 0;
+static int checks = 0;
 
 static void expect(bool cond, const char* msg) {
+  ++checks;
   if (cond) return;
   fprintf(stderr, "FAIL %s\n", msg);
   ++failures;
 }
 
 static HardLimits sample() {
-  return {60.0f, 1.0f, 1000, 10000, 10000};
+  return {60.0f, 1.0f, 1000, 10000, 10000, SUPPLY_WARMUP_MS, RELAY_MIN_OFF_MS,
+          RELAY_HOLDOFF_MS};
 }
 
 int main() {
@@ -72,10 +75,46 @@ int main() {
   expect(clampDuty(1.2f, 0.4f) == 0.4f, "duty cap");
   expect(clampDuty(-1.0f, 0.4f) == 0.0f, "negative duty is off");
 
+  expect(SUPPLY_WARMUP_MS == 1000, "warmup placeholder is 1000");
+  expect(RELAY_HOLDOFF_MS == 60000, "holdoff placeholder is 60000");
+  expect(RELAY_MIN_OFF_MS == 5000, "min-off placeholder is 5000");
+  expect(RELAY_HOLDOFF_MIN_MS == 10000 && RELAY_HOLDOFF_MAX_MS == 600000,
+         "holdoff window is 10 s to 10 min");
+
+  LimitRequest timing = {};
+  timing.has_warmup = true;
+  timing.supply_warmup_ms = 100;
+  timing.has_min_off = true;
+  timing.relay_min_off_ms = 0;
+  timing.has_holdoff = true;
+  timing.relay_holdoff_ms = 1000;
+  LimitUpdate tight = applyLimits(hard, hard, timing);
+  expect(tight.clamped, "short warmup, min-off, and holdoff are clamped");
+  expect(tight.effective.supply_warmup_ms == SUPPLY_WARMUP_MS, "warmup floor is compiled");
+  expect(tight.effective.relay_min_off_ms == RELAY_MIN_OFF_MS, "min-off floor is compiled");
+  expect(tight.effective.relay_holdoff_ms == RELAY_HOLDOFF_MIN_MS, "holdoff clamps up to 10 s");
+
+  timing.supply_warmup_ms = 4000;
+  timing.relay_min_off_ms = 20000;
+  timing.relay_holdoff_ms = 30000;
+  LimitUpdate longer = applyLimits(hard, hard, timing);
+  expect(!longer.clamped, "longer warmup and min-off, and in-range holdoff, are accepted");
+  expect(longer.effective.supply_warmup_ms == 4000, "warmup may be lengthened");
+  expect(longer.effective.relay_min_off_ms == 20000, "min-off may be lengthened");
+  expect(longer.effective.relay_holdoff_ms == 30000, "holdoff may be shortened inside the window");
+
+  timing.relay_holdoff_ms = 700000;
+  LimitUpdate huge = applyLimits(longer.effective, longer.effective, timing);
+  expect(huge.clamped && huge.effective.relay_holdoff_ms == RELAY_HOLDOFF_MAX_MS,
+         "holdoff clamps down to 10 min");
+  timing.relay_holdoff_ms = RELAY_HOLDOFF_MIN_MS;
+  LimitUpdate edge = applyLimits(hard, hard, timing);
+  expect(edge.effective.relay_holdoff_ms == RELAY_HOLDOFF_MIN_MS, "10 s holdoff is inside the window");
+
   if (failures) {
     fprintf(stderr, "%d failure(s)\n", failures);
     return 1;
   }
-  printf("safety policy ok\n");
+  printf("safety policy ok (%d checks)\n", checks);
   return 0;
 }

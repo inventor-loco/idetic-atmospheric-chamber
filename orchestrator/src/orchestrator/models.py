@@ -35,6 +35,10 @@ class Status(BaseModel):
     fan_out: bool = False
     relay_spare: bool = False
     relay_heater: bool = False
+    relay4: Literal["off", "warmup", "on", "holdoff"] = "off"
+    pending_duty: float = Field(ge=0.0, le=1.0, default=0.0)
+    relay4_closures: int = Field(ge=0, default=0)
+    relay4_wait_min_off: bool = False
     faults: list[str] = Field(default_factory=list)
     uptime_s: int
     rssi: int
@@ -61,6 +65,9 @@ class LimitsCmd(BaseModel):
     max_heater_on_ms: int | None = None
     heartbeat_timeout_ms: int | None = None
     sensor_loss_timeout_ms: int | None = None
+    supply_warmup_ms: int | None = None
+    relay_min_off_ms: int | None = None
+    relay_holdoff_ms: int | None = None
 
 
 class FanCmd(BaseModel):

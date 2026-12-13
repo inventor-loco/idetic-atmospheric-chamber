@@ -9,7 +9,7 @@
 A **5-module atmospheric turbulence chamber** for Free-Space Optical (FSO), Visible Light Communication (VLC), and Optical Camera Communication (OCC) experiments at IDeTIC / ULPGC.
 
 - **Geometry.** 5 modules × 1 m each, total 5 m optical path. Cross-section 50 × 50 cm. Walls in PMMA.
-- **Turbulence generation.** Each module has a hot NiChrome wire serpentined across the bottom on ceramic standoffs. Heater PWM is GPIO 23 (LEDC) into an MCP1407 gate driver and an IRFZ44 low-side MOSFET on the 24 V rail, creating thermal convection and refractive-index fluctuations.
+- **Turbulence generation.** Each module has a 200 cm loop of 20 swg 80/20 NiChrome (RS 714-1723) on M8 screws with ceramic caps. Heater PWM is GPIO 23 (LEDC) into an MCP1407 gate driver and an IRFZ44 low-side MOSFET on the 24 V rail. About 3.3 Ω, about 7.2 A / 175 W at 24 V full duty (calculated, not yet measured). That creates thermal convection and refractive-index fluctuations.
 - **Turbulence characterization.** Each module has a vertical array of 5 DS18B20 sensors on the side wall to estimate Cn² from the temperature structure function D_T(r).
 - **Fans.** Inlet fans (relay 2, GPIO 25) mix the gases inside the chamber. Outlet fans (relay 3, GPIO 26) clear the chamber and discharge gases. On/off only, no PWM. Each group has its own MQTT command.
 - **Orchestration.** Each module runs an ESP32 talking MQTT over WiFi to a central Raspberry Pi 5 with touchscreen. The Pi runs the broker, the control loops, the UI, and data logging.
@@ -24,7 +24,7 @@ A **5-module atmospheric turbulence chamber** for Free-Space Optical (FSO), Visi
 
 ## 2. System architecture (one paragraph)
 
-Each chamber **module** has an ESP32 that only executes commands and streams temperatures. A Meanwell UHP-200-24 feeds the NiChrome heater; relay 4 (GPIO 27) switches that 24 V supply, and GPIO 23 PWM (open loop) drives an MCP1407 into an IRFZ44 low-side MOSFET. The MCP1407's 12 V rail (Traco TXN 35-112) is always on. Inlet fans (relay 2, GPIO 25) and outlet fans (relay 3, GPIO 26) move only when commanded. The ESP32 has its own supply (for example a USB hub). It publishes every DS18B20 on GPIO 4, tagged by ROM. The **Raspberry Pi 5** runs Mosquitto, the heartbeat, session sequences, Cn², logs, soft limits, and an HTML site. A PC is only a browser on that site.
+Each chamber **module** has an ESP32 that only executes commands and streams temperatures. A Meanwell UHP-200-24 feeds the NiChrome heater. Relay 4 (GPIO 27, active-low, rated 250 VAC 10 A) switches the 220 VAC mains input of that module's own supply, not the 24 V output. GPIO 23 PWM (open loop) drives an MCP1407 into an IRFZ44 low-side MOSFET. The MCP1407's 12 V rail (Traco TXN 35-112) is always on. Inlet fans (relay 2, GPIO 25) and outlet fans (relay 3, GPIO 26) move only when commanded. The ESP32 has its own supply (for example a USB hub). It publishes every DS18B20 on GPIO 4, tagged by ROM, as one array per module. The **Raspberry Pi 5** runs Mosquitto, the heartbeat, session sequences, Cn², logs, soft limits, and an HTML site. Each module has its own supply, so heaters may run together. Fog fill is manual. A PC is only a browser on that site.
 
 ```mermaid
 flowchart LR
@@ -72,7 +72,7 @@ flowchart LR
 | Gate driver | Microchip **MCP1407-E/P** DIP-8 | 20 | Confirmed. VDD is the 12 V rail, always on |
 | Fan | RND **460-00033** 120 × 25 mm 12 V, 2-wire | 24 | 2 per module + spares |
 | Fan switch (alt 1) | Reuse IRLB8721 (MOSFET) | — | Not the confirmed module wiring |
-| Fan switch (alt 2) | Seeit **TTL-RELAY04** 4-ch relay board | 6 | Confirmed: relay 1 spare (GPIO 33), relay 2 inlet fans (GPIO 25), relay 3 outlet fans (GPIO 26), relay 4 heater 24 V (GPIO 27) |
+| Fan switch (alt 2) | Seeit **TTL-RELAY04** 4-ch relay board, contacts rated 250 VAC 10 A | 6 | Confirmed: relay 1 spare (GPIO 33), relay 2 inlet fans (GPIO 25), relay 3 outlet fans (GPIO 26), relay 4 mains input of the 24 V supply (GPIO 27) |
 | Heater control sensor | DFRobot **DFR0198** DS18B20 waterproof | 6 | Closed-loop control of the NiChrome wire |
 | NiChrome standoffs | Goodfellow ceramic beads 1200 °C, 4.5 mm | 2 packs | Wire suspension |
 | Shielding | 3M 1182 antistatic copper foil tape, 19.1 mm × 16 m | 1 | EMI shielding around sensitive optics |
@@ -84,10 +84,10 @@ flowchart LR
 | Item | Notes |
 |---|---|
 | **DS18B20 bare sensors × 25+** | For the Rytov/Cn² array (5 per module × 5 modules). Could not source single-element sensors without cap/wires at RS Spain; must order from another distributor (Mouser, Digikey, AliExpress for prototype). |
-| **NiChrome wire** | NiChrome 80, 20 AWG, ~6 m total. Source from RS under "resistance wire" or specialised suppliers. |
+| **NiChrome wire** | 20 swg 80/20 NiChrome, RS 714-1723, about 1.66 Ω/m. One 200 cm loop per module (6 diagonals of 30 cm plus 10 cm ends). Decided 13 Dec 2026; resistance and power below are calculated, not measured. |
 | **Thermal fuses** | 85 °C axial cutoff (Thermodisc / Cantherm), one per module, inline with heater. **Safety-critical — do not power chamber without these.** |
-| **Input fuses** | 10 A fast-blow + inline holder per module, on the 24 V rail. |
-| **TO-220 heatsinks** | Clip-on, ~15–20 °C/W (Fischer FK237 or similar), one per heater MOSFET. |
+| **Input fuses** | About 10 A on the 24 V output, at the supply, one per module. |
+| **TO-220 heatsinks** | About 15 °C/W or better, one per heater MOSFET. Tab is drain: insulating pad and shoulder washer. Final part waits on a plate-temperature measurement near the screws. |
 | **Resistors** | Wired module: 10 Ω series between MCP1407 OUT and the IRFZ44 gate, 10 kΩ pulldowns, 4.7 kΩ 1-Wire pull-up to 3V3. The 100 Ω figure was the Path A gate resistor and is not this wiring. |
 | **Flyback diodes** | 1N4148 or SS14, one per fan if using MOSFET switching. |
 | **Connectors** | High-current ring lugs / WAGO 221 for heater wiring (8 A). JST or screw terminals for sensor buses. |
@@ -100,11 +100,13 @@ flowchart LR
 
 ### 4.1 Power rails
 
-- **24 V rail (UHP-200-24):** heater circuit. Up to 8.4 A. Inline 10 A fuse + 85 °C thermal fuse on the heater leg. Relay 4 (GPIO 27) switches this supply.
+- **24 V rail (UHP-200-24):** heater circuit. One supply per module, 8.4 A rating. The calculated load is about 7.2 A. A fuse of about 10 A sits on the 24 V output, at the supply, plus the 85 °C thermal fuse on the heater leg. Relay 4 (GPIO 27) does not switch this rail. It switches the supply's 220 VAC mains input.
 - **12 V rail (TXN 35-112):** MCP1407 gate-driver supply. Always on, not switched. The fan relays switch the fans; they do not switch this rail.
 - **ESP32 supply:** independent of the control box. A USB hub is one way to power the board and still read it over the cable. It is not taken from the 12 V rail or from a 5 V output of the control box. Grounds are still common with the power rails.
 
-The two power rails share GND with the ESP32 (mandatory — MOSFET source and ESP32 ground must be common for gate drive to reference correctly). Tie 24 V, 12 V, and ESP32 grounds at one point per module, star topology if multiple modules share a chassis.
+The 12 V ground and the ESP32 ground join the 24 V ground at the MOSFET source. The heater return, about 7.2 A, goes straight to the supply. Gate drive needs that common reference.
+
+**Mains.** Mains stays in its own covered section of the box. Protective earth is connected to the supply. The relay module is rated 250 VAC 10 A. An NTC inrush limiter is optional if the contacts stick. Closing relay 4 power-cycles the switching supply (inrush and start-up); the firmware warm-up, holdoff, and minimum off-time exist so that does not happen on every PWM change.
 
 ### 4.2 Heater drive
 
@@ -128,11 +130,13 @@ ESP32 GPIO 23 (LEDC) ── IN(MCP1407)
                         OUT ──[10 Ω]── G(IRFZ44N)
                                         │
                                         └──[10 kΩ to GND]
-                                        D ── NiChrome ── +24 V (relay 4 switches this supply)
-                                        S ── GND
+                                        D ── NiChrome ── +24 V (relay 4 switches the supply's 220 VAC input, not this node)
+                                        S ── 24 V GND
 ```
-- Drives gate to full 12 V → IRFZ44N at R_DS(on) ~17 mΩ → <1.2 W at 8 A. Cooler.
+- Drives gate to full 12 V → IRFZ44N at R_DS(on) ~17 mΩ. At the calculated 7.2 A that is about 0.9 W. The heatsink is a TO-220 part of about 15 °C/W or better, with an insulating pad and a shoulder washer because the tab is the drain. The final part waits on Vicente's measurement of the plate temperature near the screws. `MAX_DUTY` stays 1.0 until that measurement.
 - One extra IC, one extra decoupling cap.
+
+**NiChrome loop (decided 13 Dec 2026, calculated, not measured).** Per module, 200 cm: 6 diagonals of 30 cm plus 10 cm ends, of 20 swg 80/20 NiChrome (RS 714-1723), about 1.66 Ω/m, so about 3.3 Ω, about 7.2 A and 175 W at 24 V and full duty. Strung on M8 screws through a PMMA plate with ceramic caps. The NiChrome ends are about 90 cm apart. Outside the chamber the wiring is 1.5–2.0 mm² copper; inside, bare thick copper leads, joined to the NiChrome with crimp-type or ceramic terminals. The low-side IRFZ44 drain goes to the NiChrome and the source to 24 V ground.
 
 ### 4.3 Fans and the relay board
 
@@ -143,7 +147,7 @@ The confirmed wiring is the 4-channel relay board, not a fan MOSFET.
 | 1 | 33 | Unused / spare |
 | 2 | 25 | Inlet fans |
 | 3 | 26 | Outlet fans |
-| 4 | 27 | 24 V supply for the heater circuit |
+| 4 | 27 | 220 VAC mains input of this module's 24 V supply. Not the 24 V output. |
 
 Inlet and outlet are separate commands (`cmd/fan_in`, `cmd/fan_out`). The spare relay is `cmd/spare`. No fan PWM. The ESP32 does not turn fans on or off for purge or for a safety cut. Relays are active-low: ON is GND (`RELAY_LEVEL_ON` = LOW). The OFF level is written before `pinMode(OUTPUT)`.
 
@@ -167,7 +171,7 @@ Confirmed wiring for the **ESP32 DevKit V1 (30-pin)** module. A different ESP32 
 | Relay 1 | GPIO 33 | Unused / spare. Digital output. |
 | Relay 2 | GPIO 25 | Inlet fans (mix gases inside). Digital output. Not heater PWM. `cmd/fan_in`. |
 | Relay 3 | GPIO 26 | Outlet fans (clear-up / discharge). Digital output. `cmd/fan_out`. |
-| Relay 4 | GPIO 27 | 24 V heater supply. Active-low. Closes when heater duty is above 0, opens after PWM is set to 0. |
+| Relay 4 | GPIO 27 | 220 VAC mains input of the 24 V supply. Active-low. State machine: off → warmup → on → holdoff → off. See §5. |
 | Status LED | GPIO 2 | Onboard LED on the DevKit V1. |
 | 12 V gate-driver supply | — | MCP1407 VDD. Always on, not switched. No GPIO. |
 | ESP32 supply | — | Independent (for example a USB hub). Not the 12 V rail and not 5 V from the control box. |
@@ -186,20 +190,20 @@ The module executes commands. It does not run purge, settle, or any other sessio
 
 **Libraries:** `OneWire`, `DallasTemperature`, `PubSubClient`, `ArduinoJson`, LEDC, WiFi.
 
-**Heater:** open loop. Duty above 0 closes relay 4 (if it is already closed, it stays closed), then PWM is applied on GPIO 23. Duty 0 writes PWM 0, then opens relay 4.
+**Heater:** open loop. Relay 4 is a `millis()` state machine with no `delay()`: `OFF` → `WARMUP` (contact closed, PWM 0) → `ON` (PWM = duty) → `HOLDOFF` (contact closed, PWM 0) → `OFF`. Placeholders, TODO: `SUPPLY_WARMUP_MS` = 1000, `RELAY_HOLDOFF_MS` = 60000, `RELAY_MIN_OFF_MS` = 5000. Duty above 0 closes the contact after the minimum off-time, waits out warm-up, then applies PWM. Duty 0 forces PWM 0 and holds the contact closed for the holdoff before opening. A repeated 0/>0 toggle inside that window does not cycle the contact. PWM is never above 0 unless the contact has been closed for at least the warm-up. Full contract: the firmware `ARCHITECTURE.md`.
 
 **Safety layer** (the Pi cannot override it; fans are not moved):
 
-- Boot, watchdog reset, and brownout leave every relay OFF and duty 0.
+- Boot, watchdog reset, and brownout leave every relay OFF and duty 0. That boot does not start the minimum off-time.
 - Missed heartbeat (`HEARTBEAT_TIMEOUT_MS`, placeholder 10000, TODO) cuts the heater.
 - No valid array reading for `SENSOR_LOSS_TIMEOUT_MS` (placeholder, TODO) cuts the heater.
 - Max valid array reading above `HARD_TEMP_MAX_C` (placeholder, TODO) cuts the heater and latches. `cmd/reset_fault` clears it only after the temperature is back under the limit.
-- Duty is clamped to `MAX_DUTY`. Continuous on-time is capped by `MAX_HEATER_ON_MS` (both placeholders, TODO). The on-time cut is not latched.
-- `cmd/limits` may tighten those ceilings and is clamped if it tries to loosen them.
+- Duty is clamped to `MAX_DUTY` (placeholder 1.0 until the plate temperature near the screws is measured). Continuous on-time is capped by `MAX_HEATER_ON_MS` (placeholder, TODO). The on-time cut is not latched. Only PWM above 0 counts as on; warm-up and holdoff do not.
+- `cmd/limits` may tighten the ceilings and is clamped if it tries to loosen them. It must not shorten warm-up or min-off below the compiled values. Holdoff may move either way inside 10 s … 10 min.
 
-Heater cut is PWM 0, then relay 4 open.
+Heater cut is PWM 0 first, then relay 4 opens immediately (no holdoff). The cut counts as an opening for the minimum off-time.
 
-**Telemetry:** about 1 Hz, every DS18B20 tagged by ROM, plus `status` (duty, relays, faults, uptime, RSSI).
+**Telemetry:** about 1 Hz. One `temps` message per module, a `sensors` array of `{rom, c}` for each DS18B20 that read, plus `status` (applied duty, remembered duty, relay-4 phase, closure count, other relays, faults, uptime, RSSI).
 
 ---
 
@@ -241,19 +245,19 @@ All topics under `chamber/`. Module IDs are `m1` … `m5`.
 | Topic | Payload (JSON) | Rate |
 |---|---|---|
 | `chamber/m{N}/temps` | `{"sensors":[{"rom":"28aabbccddeeff00","c":23.45}],"ts":1718000000}` | 1 Hz |
-| `chamber/m{N}/status` | `{"state":"ON","duty":0.42,"pwm":0.42,"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":3600,"rssi":-55,"limits_clamped":false}` | 1 Hz |
+| `chamber/m{N}/status` | `{"state":"OFF","duty":0,"pwm":0,"pending_duty":0.42,"relay4":"warmup","relay4_closures":1,"relay4_wait_min_off":false,"fan_in":false,"fan_out":false,"relay_spare":false,"relay_heater":true,"faults":[],"uptime_s":3600,"rssi":-55,"limits_clamped":false}` | 1 Hz |
 | `chamber/m{N}/fault` | `{"code": "OVERTEMP_ARRAY", "value": 62.3, "ts": ...}` | on event |
 
 ### 7.2 Pi → ESP32 (commands)
 
 | Topic | Payload | Effect |
 |---|---|---|
-| `chamber/m{N}/cmd/heater` | `{"duty": 0.35}` | Open-loop duty. 0 cuts the heater (PWM 0, then relay 4 off). |
+| `chamber/m{N}/cmd/heater` | `{"duty": 0.35}` | Open-loop duty. Above 0 runs the relay-4 sequence. 0 sets PWM to 0 and enters holdoff; it does not open the contact immediately. |
 | `chamber/m{N}/cmd/fan_in` | `{"on": true}` | Inlet fans. |
 | `chamber/m{N}/cmd/fan_out` | `{"on": true}` | Outlet fans. |
 | `chamber/m{N}/cmd/spare` | `{"on": false}` | Spare relay 1. |
 | `chamber/m{N}/cmd/heartbeat` | `{}` | Pi heartbeat. Also accepted on `chamber/all/cmd/heartbeat`. |
-| `chamber/m{N}/cmd/limits` | subset of `hard_temp_max_c`, `max_duty`, `max_heater_on_ms`, `heartbeat_timeout_ms`, `sensor_loss_timeout_ms` | Tighten hard limits. Looser values are clamped. |
+| `chamber/m{N}/cmd/limits` | subset of `hard_temp_max_c`, `max_duty`, `max_heater_on_ms`, `heartbeat_timeout_ms`, `sensor_loss_timeout_ms`, `supply_warmup_ms`, `relay_min_off_ms`, `relay_holdoff_ms` | Tighten hard ceilings. Warm-up and min-off cannot go below the compiled values. Holdoff is clamped to 10 s … 10 min. |
 | `chamber/m{N}/cmd/reset_fault` | `{}` | Clear a latched overtemperature fault once the array is back under the limit. |
 | `chamber/m{N}/cmd/stop` | `{}` | Heater duty 0. Fans unchanged. |
 
@@ -272,9 +276,9 @@ QoS: 1 for commands, 0 for telemetry. Retain flag set on `status` and last `setp
 
 1. **Hardware-level over-temperature protection:** 85 °C axial thermal fuse in series with each heater. Bonded to PMMA wall in the worst-case hotspot. Independent of any firmware.
 2. **MOSFET gate pulldown:** 10 kΩ G→S on every MOSFET. Heater output is OFF at boot, during ESP32 reset, and during firmware update.
-3. **Per-module input fuse:** 10 A fast-blow on the 24 V rail, before any switching element.
-4. **Firmware kill conditions:** see Section 5 (safety invariants).
-5. **Mains safety:** all PSUs in an earthed enclosure. Strain relief on every AC entry. Class I installation, follow the UHP-200-24 datasheet ground-bonding instructions.
+3. **Per-module fuse:** about 10 A on the 24 V output, at the supply.
+4. **Firmware kill conditions:** see Section 5 (safety invariants). A trip sets PWM to 0 and then opens relay 4 immediately.
+5. **Mains safety:** mains in its own covered section of the box. Protective earth connected to the supply. Relay module rated 250 VAC 10 A. Optional NTC inrush limiter if the contacts stick. Strain relief on every AC entry. Class I installation, follow the UHP-200-24 datasheet ground-bonding instructions.
 6. **NiChrome wire:** minimum 8 cm clearance to any PMMA surface. Suspend on ceramic beads. No direct contact ever.
 7. **Operation:** never leave the chamber heated unattended without all software safety checks passing for at least 10 minutes. Touchscreen UI must show a clear "ARMED" indicator.
 
@@ -363,7 +367,6 @@ atmospheric-chamber/
 
 ## 11. Open decisions and notes
 
-- **Who switches the fog machine.** Not decided.
 - **OCC camera / test software.** Not decided whether it syncs with Pi sessions.
 - **Safety numbers.** Every limit in `board_config.h` is a placeholder.
 - **Thermal fuse.** The series 85 °C fuse is still in the hardware notes. Whether it stays is not decided. The firmware does not read a fuse GPIO.

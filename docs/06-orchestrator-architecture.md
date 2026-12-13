@@ -40,6 +40,9 @@ pytest                        # unit tests
 
 ## Responsibilities
 The Pi publishes the heartbeat and the heater, fan, spare, and limit commands.
-It owns purge, fog fill, mix, settle, measure, and discharge. It does not
-override the ESP32 hard safety layer. Soft limits must be tighter than the
-compiled ceilings.
+It owns purge, mix, settle, measure, and discharge. Fog fill is manual: a DJ
+fog machine outside ESP32 and Pi control, logged by the operator. Each module
+has its own 24 V supply, so the Pi does not limit how many heaters run. It
+does not override the ESP32 hard safety layer. Soft limits must be tighter
+than the compiled ceilings. Warm-up and minimum off-time sent in `cmd/limits`
+cannot be shorter than the compiled values.
