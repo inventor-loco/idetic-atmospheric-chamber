@@ -9,14 +9,14 @@
  *   - Relay 1 GPIO33 : spare (unused)
  *   - Relay 2 GPIO25 : inlet fans
  *   - Relay 3 GPIO26 : outlet fans
- *   - Relay 4 GPIO27 : 24 V supply for the heater circuit
+ *   - Relay 4 GPIO27 : 220 VAC mains input of the module's 24 V supply
+ *                      (not the 24 V output)
  *   - DS18B20 bus    : GPIO4 with 4.7 kOhm pull-up to 3V3 (0, 1 or several sensors)
  *   - Heater PWM     : GPIO23 LEDC -> MCP1407 input (non-inverting, 10 kOhm pull-down)
  *                      -> IRFZ44 low-side MOSFET on the 24 V NiChrome rail.
  *                      Test load: 24 V LED strip.
  *   - 12 V MCP1407 supply is always on (not switched).
- *   RELAY_ACTIVE_LOW below is this sketch's assumption, not a confirmed value.
- *   The chamber firmware drives the same coils active-high.
+ *   RELAY_ACTIVE_LOW below matches the chamber firmware: ON drives the pin to GND.
  *
  * Self-contained: uses only the ESP32 Arduino core, no OneWire or
  * DallasTemperature library. The 1-Wire master is bit-banged here.
@@ -47,7 +47,7 @@ static const uint32_t SERIAL_BAUD = 115200;
 // --- Relays ---
 static const uint8_t  RELAY_PINS[]       = {33, 25, 26, 27};
 static const uint8_t  RELAY_COUNT        = sizeof(RELAY_PINS) / sizeof(RELAY_PINS[0]);
-static const bool     RELAY_ACTIVE_LOW   = true;   // sketch assumption, not confirmed; chamber firmware is active-high
+static const bool     RELAY_ACTIVE_LOW   = true;   // matches the chamber firmware: ON is GND
 static const uint32_t RELAY_ON_MS        = 1000;   // time each relay stays on
 static const uint32_t RELAY_PAUSE_MS     = 300;    // pause after switching it off
 static const uint16_t RELAY_TEST_EVERY_N_CYCLES = 0; // 0 = relay test only at boot

@@ -15,10 +15,17 @@ void writePin(int pin, bool on) {
 }  // namespace
 
 void Fan::begin() {
+  configOff(pins::RELAY1_SPARE);
   configOff(pins::RELAY2_INLET_FANS);
   configOff(pins::RELAY3_OUTLET_FANS);
+  spare_on_ = false;
   inlet_on_ = false;
   outlet_on_ = false;
+}
+
+void Fan::setSpare(bool on) {
+  spare_on_ = on;
+  writePin(pins::RELAY1_SPARE, on);
 }
 
 void Fan::setInlet(bool on) {

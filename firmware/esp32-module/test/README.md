@@ -1,8 +1,19 @@
 # Firmware unit tests
 
-PlatformIO `test/` directory. Pure-logic units (PID math in `heater.cpp`, the
-fault evaluation in `safety.cpp`, the command decoder in `mqtt_client.cpp`)
-should get native host tests so they can run without hardware:
+`test_safety_policy.cpp` is a host program for the hard safety decisions:
+
+```bash
+g++ -std=c++17 -DBOARD_ESP32_DEV_30P -I include test/test_safety_policy.cpp -o /tmp/test_safety_policy
+/tmp/test_safety_policy
+g++ -std=c++17 -DBOARD_ESP32_DEV_30P -I include test/test_relay4_sm.cpp -o /tmp/test_relay4_sm
+/tmp/test_relay4_sm
+```
+
+`test_relay4_sm.cpp` drives the relay-4 supply state machine with explicit
+timestamps. It does not sleep. PWM must stay at 0 unless the contact has been
+closed for at least the warm-up passed into the machine.
+
+Pure-logic units should get native host tests so they can run without hardware:
 
 ```bash
 pio test -e native    # add a [env:native] target in platformio.ini

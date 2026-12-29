@@ -39,9 +39,9 @@ Convenios que vais a copiar, y los que no:
 
 | Cámara (`docs/07`) | Esta práctica |
 |---|---|
-| `chamber/m1/status` | `lab/51535/<grupo>/status` |
+| `chamber/m1/state` | `lab/51535/<grupo>/status` |
 | Claves `state`, `pwm`, `fan_in`, `fan_out`, `uptime_s`, `rssi` | Las mismas claves |
-| `status` retenido, telemetría en QoS 0 | Igual |
+| `state` retenido, telemetría en QoS 0 | El `status` de la práctica va retenido, QoS 0 |
 | Comandos en QoS 1, los publica el orquestador | El comando del LED se publica con `mosquitto_pub -q 1` |
 | `ts` en `temps` | Segundos desde el arranque (`millis()/1000`), que es lo que envía `main.cpp` de la cámara |
 

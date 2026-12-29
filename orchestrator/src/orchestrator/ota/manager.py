@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 # States in which the heater is guaranteed off, so an OTA + reboot is safe.
 # Mirrors otaAllowed() in firmware/esp32-module/src/main.cpp.
-SAFE_STATES = {"IDLE", "SAFE_OFF", "READY", "FAULT"}
+SAFE_STATES = {"OFF", "FAULT"}
 
 
 @dataclass

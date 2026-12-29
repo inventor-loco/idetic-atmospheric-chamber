@@ -76,7 +76,7 @@ async def test_rejects_offline_module(image):
 
 
 async def test_rejects_unsafe_state(image):
-    mgr = _manager_with_state("HEATING", "0.1.0")
+    mgr = _manager_with_state("ON", "0.1.0")
     bridge = FakeBridge(mgr)
     ota = OtaManager(image, _config(), bridge, mgr)
     result = await ota.update_one("m1", "0.2.0")
@@ -85,19 +85,19 @@ async def test_rejects_unsafe_state(image):
 
 
 async def test_already_up_to_date_is_noop(image):
-    mgr = _manager_with_state("IDLE", "0.2.0")
+    mgr = _manager_with_state("OFF", "0.2.0")
     ota = OtaManager(image, _config(), FakeBridge(mgr), mgr)
     result = await ota.update_one("m1", "0.2.0")
     assert result.ok and "already" in result.message
 
 
 async def test_success_confirmed_by_new_version(image):
-    mgr = _manager_with_state("SAFE_OFF", "0.1.0")
+    mgr = _manager_with_state("OFF", "0.1.0")
 
     def simulate_reboot(module_id, cmd):
         # Module flashes and comes back reporting the new firmware version.
         mgr.update_status(module_id,
-                          Status(state="IDLE", pwm=0.0, fan_in=False, fan_out=False,
+                          Status(state="OFF", pwm=0.0, fan_in=False, fan_out=False,
                                  uptime_s=1, rssi=-50, fw=cmd.version))
 
     ota = OtaManager(image, _config(), FakeBridge(mgr, simulate_reboot), mgr)
@@ -106,7 +106,7 @@ async def test_success_confirmed_by_new_version(image):
 
 
 async def test_failure_reported_by_module(image):
-    mgr = _manager_with_state("SAFE_OFF", "0.1.0")
+    mgr = _manager_with_state("OFF", "0.1.0")
 
     def simulate_failure(module_id, cmd):
         mgr.update_ota(module_id,
@@ -118,7 +118,7 @@ async def test_failure_reported_by_module(image):
 
 
 async def test_rollout_halts_on_first_failure(image):
-    mgr = _manager_with_state("SAFE_OFF", "0.1.0")
+    mgr = _manager_with_state("OFF", "0.1.0")
     # m2..m5 are offline; m1 will fail -> rollout must stop after m1.
     def simulate_failure(module_id, cmd):
         mgr.update_ota(module_id, OtaStatus(phase="FAILED", version=cmd.version, error="x"))

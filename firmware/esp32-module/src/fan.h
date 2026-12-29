@@ -1,20 +1,19 @@
-// fan.h — independent inlet and outlet fan relays (PROJECT_SEED §4.3).
-//
-// Inlet (GPIO 25) mixes gases inside the chamber.
-// Outlet (GPIO 26) clears the chamber / discharges gases.
-// MQTT: chamber/m{N}/cmd/fan_in and cmd/fan_out, each {"on": bool}.
-// Coil polarity is RELAY_LEVEL_ON / RELAY_LEVEL_OFF in board_config.h.
+// fan.h — relay 1 (spare), relay 2 (inlet), relay 3 (outlet).
+// Active-low. OFF is written before pinMode. ARCHITECTURE.md.
 #pragma once
 
 class Fan {
  public:
-  void begin();  // both relay GPIOs, both OFF
+  void begin();
+  void setSpare(bool on);
   void setInlet(bool on);
   void setOutlet(bool on);
+  bool spareOn() const { return spare_on_; }
   bool inletOn() const { return inlet_on_; }
   bool outletOn() const { return outlet_on_; }
 
  private:
+  bool spare_on_ = false;
   bool inlet_on_ = false;
   bool outlet_on_ = false;
 };
